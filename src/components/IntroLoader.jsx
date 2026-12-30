@@ -1,18 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 
 const BRAND_TEXT = 'KERALA TRIP BUDDY'
-const SCROLL_RANGE = 2800 // smooth virtual px across all 8 keyframes + shatter exit
+const SCROLL_RANGE = 3800 // generous smooth virtual px across 6 place pairs (12 shots) + shatter
 const DAMPING = 10.5 // frame-rate-independent exponential smoothing
+const INTRO_STORAGE_KEY = 'ktb-intro-played'
 
-const KEYFRAMES = [
-  { src: '/videos/keyframes/kf_01.webp', mode: 'base' },
-  { src: '/videos/keyframes/kf_02.webp', mode: 'fade' },
-  { src: '/videos/keyframes/kf_03.webp', mode: 'wipeRight' },
-  { src: '/videos/keyframes/kf_04.webp', mode: 'wipeUp' },
-  { src: '/videos/keyframes/kf_05.webp', mode: 'fade' },
-  { src: '/videos/keyframes/kf_06.webp', mode: 'wipeLeft' },
-  { src: '/videos/keyframes/kf_07.webp', mode: 'iris' },
-  { src: '/videos/keyframes/kf_08.webp', mode: 'fade' },
+const U = (id, w = 1400) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=78&fm=webp`
+
+// 6 iconic Kerala places — ONLY pure landscape/place photos (no people/portraits).
+// Each place plays as a 2-shot cinematic pair:
+//   Shot A: Wide establishing view
+//   Shot B: Tighter zoom-in detail view of the same place
+const SCENES = [
+  // 1. Munnar
+  { src: U('photo-1673118857603-6ded0315bc4f'), mode: 'base', fromScale: 1.0, toScale: 1.12, origin: 'center center' },
+  { src: U('photo-1715836935146-fc56aa4aa95e'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.48, origin: '50% 62%' },
+  // 2. Alleppey
+  { src: U('photo-1593693411515-c20261bcad6e'), mode: 'wipeRight', fromScale: 1.04, toScale: 1.14, origin: 'center center' },
+  { src: U('photo-1677475455506-1e429162f44f'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '48% 58%' },
+  // 3. Athirappilly
+  { src: U('photo-1771837099655-7cfa1649af3d'), mode: 'wipeUp', fromScale: 1.05, toScale: 1.14, origin: 'center center' },
+  { src: U('photo-1633037499870-d105eb8b1daf'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.48, origin: '50% 45%' },
+  // 4. Wayanad
+  { src: U('photo-1691342538271-5a97b7c1c089'), mode: 'diagonal', fromScale: 1.04, toScale: 1.14, origin: 'center center' },
+  { src: U('photo-1630938819488-ba7d1440d48b'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.46, origin: '52% 55%' },
+  // 5. Varkala
+  { src: U('photo-1697193375091-f9bfe3d7ed7b'), mode: 'iris', fromScale: 1.06, toScale: 1.14, origin: 'center center' },
+  { src: U('photo-1621788546583-7ecc391343f6'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '50% 52%' },
+  // 6. Kovalam
+  { src: U('photo-1576748135861-f254c1582530'), mode: 'whipLeft', fromScale: 1.05, toScale: 1.14, origin: 'center center' },
+  { src: U('photo-1621338318169-c6f87f8913c1'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.48, origin: '50% 44%' },
 ]
 
 // 11 jagged, randomly angled tear-shards covering 100% of the viewport seamlessly.
@@ -30,27 +47,28 @@ const SHARDS = [
   { clip: 'polygon(49% 60%, 71% 56%, 83% 67%, 100% 70%, 100% 100%, 64% 100%)', tx: 66, ty: 84, rz: 44, rx: -34, ry: -28, s: 0.84, delay: 0.05 },
 ]
 
-const INTRO_STORAGE_KEY = 'ktb-intro-played'
-
 function shouldShowIntro() {
   if (typeof window === 'undefined') return false
   if (window.location.pathname !== '/') return false
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
 
-  const navEntry = performance.getEntriesByType?.('navigation')?.[0]
-  const isReload = navEntry?.type === 'reload'
-
   try {
-    if (isReload) {
-      sessionStorage.removeItem(INTRO_STORAGE_KEY)
-      return true
-    }
-    return sessionStorage.getItem(INTRO_STORAGE_KEY) !== '1'
+    return localStorage.getItem(INTRO_STORAGE_KEY) !== '1'
   } catch {
     return true
   }
 }
 
+// Corner destination vectors for each character of "KERALA TRIP BUDDY"
+// KERALA (0..5) -> top-left | TRIP (7..10) -> top-right
+// BU (12..13) -> bottom-left | DDY (14..16) -> bottom-right
+function getCornerVector(i) {
+  if (i <= 5) return { tx: -64, ty: -48, rz: -20 } // top-left
+  if (i >= 7 && i <= 10) return { tx: 64, ty: -48, rz: 20 } // top-right
+  if (i >= 12 && i <= 13) return { tx: -60, ty: 50, rz: 18 } // bottom-left
+  if (i >= 14) return { tx: 60, ty: 50, rz: -18 } // bottom-right
+  return { tx: 0, ty: 0, rz: 0 } // spaces
+}
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
 const lerp = (a, b, t) => a + (b - a) * t
 const range = (v, start, end) => clamp((v - start) / (end - start))
@@ -88,7 +106,7 @@ export default function IntroLoader() {
       if (completedRef.current) return
       completedRef.current = true
       try {
-        sessionStorage.setItem(INTRO_STORAGE_KEY, '1')
+        localStorage.setItem(INTRO_STORAGE_KEY, '1')
       } catch {
         // ignore storage errors
       }
@@ -152,7 +170,7 @@ export default function IntroLoader() {
     window.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
     window.addEventListener('keydown', onKeyDown, { capture: true })
 
-    const kfCount = KEYFRAMES.length
+    const count = SCENES.length
     const letters = BRAND_TEXT.split('')
     let lastTime = performance.now()
     let rafId
@@ -166,18 +184,20 @@ export default function IntroLoader() {
       currentRef.current = Math.abs(targetRef.current - next) < 0.00025 ? targetRef.current : next
       const p = currentRef.current
 
-      // 1) Pure GPU transitions across all 8 keyframes (0.0 -> 0.84)
-      const seqP = clamp(p / 0.84)
-      const span = 1 / (kfCount - 1)
+      // 1) Scroll-driven 2-shot place journey (wide establishing -> zoom-in detail)
+      const isMobile = window.innerWidth <= 768
+      const seqP = clamp(p / 0.85)
+      const span = 1 / (count - 1)
 
-      for (let i = 0; i < kfCount; i++) {
+      for (let i = 0; i < count; i++) {
         const el = kfRefs.current[i]
         if (!el) continue
-        const mode = KEYFRAMES[i].mode
+        const scene = SCENES[i]
 
         if (i === 0) {
-          const s = lerp(1.0, 1.1, range(seqP, 0, span * 1.4))
+          const s = lerp(scene.fromScale, scene.toScale, range(seqP, 0, span * 1.3))
           el.style.opacity = '1'
+          el.style.visibility = 'visible'
           el.style.transform = `translate3d(0, 0, 0) scale(${s})`
           continue
         }
@@ -185,47 +205,75 @@ export default function IntroLoader() {
         const start = (i - 1) * span
         const end = i * span
         const t = easeOutCubic(range(seqP, start, end))
-        const settle = range(seqP, start, Math.min(1, end + span * 0.6))
-        const scale = lerp(1.12, 1.0, settle)
+        const settle = easeOutCubic(range(seqP, start, Math.min(1, end + span * 0.7)))
 
         if (t <= 0.001) {
           el.style.opacity = '0'
+          el.style.visibility = 'hidden'
+          continue
+        }
+        el.style.visibility = 'visible'
+
+        const scale = lerp(scene.fromScale, scene.toScale, settle)
+
+        // Second shot of each place: silky zoom-in detail push (works identically on mobile & desktop!)
+        if (scene.mode === 'detailZoom') {
+          el.style.clipPath = 'none'
+          el.style.opacity = `${t}`
+          el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
           continue
         }
 
-        el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
-
-        if (mode === 'fade') {
-          el.style.opacity = `${t}`
+        // On mobile GPUs, use flicker-free transform + opacity for wide transitions too
+        if (isMobile) {
           el.style.clipPath = 'none'
-        } else if (mode === 'wipeRight') {
+          el.style.opacity = `${t}`
+          el.style.transform = `translate3d(0, 0, 0) scale(${lerp(1.08, 1.0, settle)})`
+          continue
+        }
+
+        if (scene.mode === 'wipeRight') {
           el.style.opacity = '1'
           el.style.clipPath = `inset(0% ${lerp(100, 0, t)}% 0% 0%)`
-        } else if (mode === 'wipeLeft') {
-          el.style.opacity = '1'
-          el.style.clipPath = `inset(0% 0% 0% ${lerp(100, 0, t)}%)`
-        } else if (mode === 'wipeUp') {
+          el.style.transform = `translate3d(${lerp(-4, 0, settle)}%, 0, 0) scale(${scale})`
+        } else if (scene.mode === 'wipeUp') {
           el.style.opacity = '1'
           el.style.clipPath = `inset(${lerp(100, 0, t)}% 0% 0% 0%)`
-        } else if (mode === 'iris') {
+          el.style.transform = `translate3d(0, ${lerp(4, 0, settle)}%, 0) scale(${scale})`
+        } else if (scene.mode === 'diagonal') {
+          const lead = lerp(-20, 130, t)
+          const trail = Math.max(0, lead - 22)
           el.style.opacity = '1'
-          el.style.clipPath = `circle(${lerp(0, 130, t)}% at 50% 50%)`
+          el.style.clipPath = `polygon(0% 0%, ${Math.min(100, lead)}% 0%, ${Math.min(100, trail)}% 100%, 0% 100%)`
+          el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
+        } else if (scene.mode === 'iris') {
+          el.style.opacity = '1'
+          el.style.clipPath = `circle(${lerp(0, 135, t)}% at 50% 50%)`
+          el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
+        } else if (scene.mode === 'whipLeft') {
+          el.style.opacity = '1'
+          el.style.clipPath = `inset(0% 0% 0% ${lerp(100, 0, t)}%)`
+          el.style.transform = `translate3d(${lerp(5, 0, settle)}%, 0, 0) rotateZ(${lerp(-1.2, 0, settle)}deg) scale(${scale})`
         }
       }
 
-      // 2) Tear final keyframe into 11 jagged 3D shards (0.84 -> 1.0)
-      const tearing = p >= 0.84
+      // 2) Shatter final Kovalam lighthouse detail shot into 11 jagged torn shards (0.85 -> 1.0)
+      const tearing = p >= 0.85
       if (tearing) {
         if (stageRef.current) stageRef.current.style.opacity = '0'
         if (shardsWrapRef.current) shardsWrapRef.current.style.opacity = '1'
 
-        const rawExit = range(p, 0.84, 1.0)
+        const rawExit = range(p, 0.85, 1.0)
         for (let i = 0; i < SHARDS.length; i++) {
           const el = shardRefs.current[i]
           if (!el) continue
           const s = SHARDS[i]
           const localT = easeOutCubic(clamp((rawExit - s.delay) / (1 - s.delay)))
-          el.style.transform = `translate3d(${s.tx * localT}vw, ${s.ty * localT}vh, 0) rotateZ(${s.rz * localT}deg) rotateX(${s.rx * localT}deg) rotateY(${s.ry * localT}deg) scale(${lerp(1.06, s.s, localT)})`
+          if (isMobile) {
+            el.style.transform = `translate3d(${s.tx * 0.8 * localT}vw, ${s.ty * 0.8 * localT}vh, 0) rotateZ(${s.rz * 0.55 * localT}deg) scale(${lerp(1.03, s.s, localT)})`
+          } else {
+            el.style.transform = `translate3d(${s.tx * localT}vw, ${s.ty * localT}vh, 0) rotateZ(${s.rz * localT}deg) rotateX(${s.rx * localT}deg) rotateY(${s.ry * localT}deg) scale(${lerp(1.06, s.s, localT)})`
+          }
           el.style.opacity = `${lerp(1, 0, range(localT, 0.45, 1.0))}`
         }
       } else {
@@ -235,27 +283,34 @@ export default function IntroLoader() {
 
       // 3) Subtle flash right at the crack moment
       if (flashRef.current) {
-        const flashT = range(p, 0.82, 0.9)
+        const flashT = range(p, 0.83, 0.91)
         flashRef.current.style.opacity = `${Math.sin(flashT * Math.PI) * 0.25}`
       }
 
-      // 4) Per-letter 3D entrance synced to scroll (0.02 -> 0.50)
+      // 4) Letters ripple subtly across scroll, then SPLIT & fly out to all 4 corners!
+      const rawOut = range(p, 0.76, 1.0)
+      const cornerEase = rawOut * rawOut * rawOut // accelerating corner burst
       const total = letters.length
       for (let i = 0; i < total; i++) {
         const el = charRefs.current[i]
         if (!el) continue
-        const start = 0.02 + (i / total) * 0.34
-        const end = start + 0.16
-        const t = easeOutCubic(range(p, start, end))
-        el.style.transform = `translate3d(0, ${lerp(118, 0, t)}%, 0) rotateX(${lerp(-60, 0, t)}deg)`
-        el.style.opacity = `${t}`
+        const wave = Math.sin(clamp(p / 0.78) * Math.PI * 2 + i * 0.25) * 4 * (1 - rawOut)
+        const v = getCornerVector(i)
+        const tx = v.tx * cornerEase
+        const ty = v.ty * cornerEase
+        const rz = v.rz * cornerEase
+        const s = lerp(1.0, 2.8, cornerEase)
+        el.style.transform = `translate3d(${tx}vw, calc(${ty}vh + ${wave}px), 0) rotateZ(${rz}deg) scale(${s})`
+        el.style.opacity = `${lerp(1, 0, range(rawOut, 0.45, 0.96))}`
       }
 
-      // 5) Title bursts forward on exit (0.81 -> 0.96)
+      // 5) Container starts hidden -> reveals smoothly on scroll -> holds cleanly as letters fly to corners
       if (copyRef.current) {
-        const copyOut = easeOutCubic(range(p, 0.81, 0.96))
-        copyRef.current.style.transform = `translate3d(0, ${lerp(0, -34, copyOut)}px, 0) rotateX(${lerp(0, -14, copyOut)}deg) scale(${lerp(1, 1.38, copyOut)})`
-        copyRef.current.style.opacity = `${lerp(1, 0, copyOut)}`
+        const revealIn = easeOutCubic(range(p, 0.05, 0.22))
+        const breathe = lerp(0.86, 1.04, revealIn)
+        const yOffset = lerp(26, 0, revealIn)
+        copyRef.current.style.transform = `translate3d(0, ${yOffset}px, 0) scale(${breathe})`
+        copyRef.current.style.opacity = `${revealIn}`
       }
 
       // 6) Progress bar
@@ -265,7 +320,7 @@ export default function IntroLoader() {
 
       // 7) Scroll cue fades as soon as scrolling begins
       if (hintRef.current) {
-        hintRef.current.style.opacity = `${1 - range(p, 0.02, 0.12)}`
+        hintRef.current.style.opacity = `${1 - range(p, 0.02, 0.1)}`
       }
 
       if (p >= 0.997 && targetRef.current >= 0.997) {
@@ -291,7 +346,7 @@ export default function IntroLoader() {
 
   if (!mounted) return null
 
-  const finalKeyframe = KEYFRAMES[KEYFRAMES.length - 1].src
+  const finalScene = SCENES[SCENES.length - 1].src
 
   return (
     <div
@@ -300,16 +355,19 @@ export default function IntroLoader() {
       aria-modal="true"
       aria-label="Kerala Trip Buddy scroll intro"
     >
-      {/* Ultra-fast GPU keyframe layer stack (540 KB total!) */}
       <div className="intro-loader__stage" ref={stageRef}>
-        {KEYFRAMES.map((kf, i) => (
+        {SCENES.map((scene, i) => (
           <img
-            key={kf.src}
+            key={scene.src}
             ref={(el) => { kfRefs.current[i] = el }}
-            src={kf.src}
+            src={scene.src}
             alt=""
             className="intro-loader__video"
-            style={{ opacity: i === 0 ? 1 : 0, zIndex: i + 1 }}
+            style={{
+              opacity: i === 0 ? 1 : 0,
+              zIndex: i + 1,
+              transformOrigin: scene.origin,
+            }}
             decoding="async"
             loading="eager"
             fetchPriority={i === 0 ? 'high' : 'low'}
@@ -327,7 +385,7 @@ export default function IntroLoader() {
         </div>
       </div>
 
-      {/* 11 jagged random torn shards using the final keyframe directly */}
+      {/* 11 jagged random torn shards using the final Kovalam shot */}
       <div className="intro-loader__shards" ref={shardsWrapRef} aria-hidden="true" style={{ opacity: 0 }}>
         {SHARDS.map((shard, i) => (
           <div
@@ -336,7 +394,7 @@ export default function IntroLoader() {
             className="intro-loader__shard"
             style={{
               clipPath: shard.clip,
-              backgroundImage: `url("${finalKeyframe}")`,
+              backgroundImage: `url("${finalScene}")`,
             }}
           />
         ))}
@@ -344,8 +402,13 @@ export default function IntroLoader() {
 
       <div className="intro-loader__flash" ref={flashRef} aria-hidden="true" style={{ opacity: 0 }} />
 
-      {/* Giant single-line uppercase brand text driven frame-by-frame by scroll */}
-      <div className="intro-loader__copy intro-loader__copy--float" ref={copyRef} aria-hidden="true">
+      {/* Giant single-line uppercase brand text always visible & animated by scroll */}
+      <div
+        className="intro-loader__copy intro-loader__copy--float"
+        ref={copyRef}
+        style={{ zIndex: 30, opacity: 0, transform: 'translate3d(0, 26px, 0) scale(0.86)' }}
+        aria-hidden="true"
+      >
         <div className="intro-loader__title-mask">
           <div className="intro-loader__title-line intro-loader__title-line--single">
             {BRAND_TEXT.split('').map((char, i) => (
@@ -353,7 +416,7 @@ export default function IntroLoader() {
                 key={i}
                 ref={(el) => { charRefs.current[i] = el }}
                 className="intro-loader__char"
-                style={{ opacity: 0, transform: 'translate3d(0, 118%, 0) rotateX(-60deg)' }}
+                style={{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}
               >
                 {char === ' ' ? '\u00A0' : char}
               </span>

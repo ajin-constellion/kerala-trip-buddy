@@ -189,56 +189,61 @@ export default function HeroSection() {
             draggable="false"
           />
 
-          {/* Expanding card-to-fullscreen layer */}
-          {expanding && expanding.from && (
-            <motion.div
-              key={expanding.id}
-              style={{
-                position: 'absolute',
-                zIndex: 4,
-                overflow: 'hidden',
-                pointerEvents: 'none',
-                willChange: 'left, top, width, height, border-radius',
-                boxShadow: '0 24px 70px rgba(8, 10, 40, 0.45)',
-              }}
-              initial={{
-                left: expanding.from.left,
-                top: expanding.from.top,
-                width: expanding.from.width,
-                height: expanding.from.height,
-                borderRadius: 28,
-              }}
-              animate={{
-                left: 0,
-                top: 0,
-                width: '100%',
-                height: '100%',
-                borderRadius: 0,
-              }}
-              transition={{ duration: TRANSITION_DURATION, ease: EASE }}
-              onAnimationComplete={() => {
-                setBaseImage(expanding.image)
-                setExpanding((curr) => (curr && curr.id === expanding.id ? null : curr))
-              }}
-            >
-              <motion.img
-                src={expanding.image}
-                alt=""
+          {/* Expanding card-to-fullscreen layer: literally starts at exact card inset() with zero distortion */}
+          {expanding && expanding.from && (() => {
+            const rootW = rootRef.current?.clientWidth || window.innerWidth || 1
+            const rootH = rootRef.current?.clientHeight || window.innerHeight || 1
+            const top = Math.max(0, expanding.from.top)
+            const left = Math.max(0, expanding.from.left)
+            const right = Math.max(0, rootW - (expanding.from.left + expanding.from.width))
+            const bottom = Math.max(0, rootH - (expanding.from.top + expanding.from.height))
+            return (
+              <motion.div
+                key={expanding.id}
                 style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  objectPosition: 'center',
-                  display: 'block',
-                  willChange: 'transform',
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 4,
+                  overflow: 'hidden',
+                  pointerEvents: 'none',
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  willChange: 'clip-path, transform',
                 }}
-                initial={{ scale: 1.08 }}
-                animate={{ scale: 1 }}
+                initial={{
+                  clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round 28px)`,
+                }}
+                animate={{
+                  clipPath: 'inset(0px 0px 0px 0px round 0px)',
+                }}
                 transition={{ duration: TRANSITION_DURATION, ease: EASE }}
-                draggable="false"
-              />
-            </motion.div>
-          )}
+                onAnimationComplete={() => {
+                  setBaseImage(expanding.image)
+                  setExpanding((curr) => (curr && curr.id === expanding.id ? null : curr))
+                }}
+              >
+                <motion.img
+                  src={expanding.image}
+                  alt=""
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'center',
+                    display: 'block',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
+                    willChange: 'transform',
+                  }}
+                  initial={{ scale: 1.07 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: TRANSITION_DURATION, ease: EASE }}
+                  decoding="async"
+                  draggable="false"
+                />
+              </motion.div>
+            )
+          })()}
         </div>
 
         <div className="ferro-trust-fade" aria-hidden="true" />
@@ -273,7 +278,13 @@ export default function HeroSection() {
               </AnimatePresence>
             </div>
             <div className="ferro-button-link ferro-custom-cta-link">
-              <Link to={slide.link} className="pill-btn ferro-cta" data-cursor="hover">
+              <Link to="/contact" className="pill-btn ferro-cta ferro-cta--primary" data-cursor="hover">
+                Book Now{' '}
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </Link>
+              <Link to={slide.link} className="pill-btn ferro-cta ferro-cta--secondary" data-cursor="hover">
                 Plan your trip{' '}
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M5 12h14M13 6l6 6-6 6" />
