@@ -13,24 +13,26 @@ const U = (id, w = 1400) => `https://images.unsplash.com/${id}?auto=format&fit=c
 //   Shot B: Tighter zoom-in detail view of the same place
 const SCENES = [
   // 1. Munnar
-  { src: U('photo-1673118857603-6ded0315bc4f'), mode: 'base', fromScale: 1.0, toScale: 1.12, origin: 'center center' },
-  { src: U('photo-1715836935146-fc56aa4aa95e'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.48, origin: '50% 62%' },
+  { place: 'Munnar', idx: 0, shot: 'WIDE', src: U('photo-1673118857603-6ded0315bc4f'), mode: 'base', fromScale: 1.0, toScale: 1.14, origin: 'center center' },
+  { place: 'Munnar', idx: 0, shot: 'DETAIL', src: U('photo-1715836935146-fc56aa4aa95e'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.5, origin: '50% 62%' },
   // 2. Alleppey
-  { src: U('photo-1593693411515-c20261bcad6e'), mode: 'wipeRight', fromScale: 1.04, toScale: 1.14, origin: 'center center' },
-  { src: U('photo-1677475455506-1e429162f44f'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '48% 58%' },
+  { place: 'Alleppey', idx: 1, shot: 'WIDE', src: U('photo-1593693411515-c20261bcad6e'), mode: 'wipeRight', fromScale: 1.04, toScale: 1.15, origin: 'center center' },
+  { place: 'Alleppey', idx: 1, shot: 'DETAIL', src: U('photo-1677475455506-1e429162f44f'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.52, origin: '48% 58%' },
   // 3. Athirappilly
-  { src: U('photo-1771837099655-7cfa1649af3d'), mode: 'wipeUp', fromScale: 1.05, toScale: 1.14, origin: 'center center' },
-  { src: U('photo-1633037499870-d105eb8b1daf'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.48, origin: '50% 45%' },
+  { place: 'Athirappilly', idx: 2, shot: 'WIDE', src: U('photo-1771837099655-7cfa1649af3d'), mode: 'wipeUp', fromScale: 1.05, toScale: 1.15, origin: 'center center' },
+  { place: 'Athirappilly', idx: 2, shot: 'DETAIL', src: U('photo-1633037499870-d105eb8b1daf'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '50% 45%' },
   // 4. Wayanad
-  { src: U('photo-1691342538271-5a97b7c1c089'), mode: 'diagonal', fromScale: 1.04, toScale: 1.14, origin: 'center center' },
-  { src: U('photo-1630938819488-ba7d1440d48b'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.46, origin: '52% 55%' },
+  { place: 'Wayanad', idx: 3, shot: 'WIDE', src: U('photo-1691342538271-5a97b7c1c089'), mode: 'diagonal', fromScale: 1.04, toScale: 1.15, origin: 'center center' },
+  { place: 'Wayanad', idx: 3, shot: 'DETAIL', src: U('photo-1630938819488-ba7d1440d48b'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.48, origin: '52% 55%' },
   // 5. Varkala
-  { src: U('photo-1697193375091-f9bfe3d7ed7b'), mode: 'iris', fromScale: 1.06, toScale: 1.14, origin: 'center center' },
-  { src: U('photo-1621788546583-7ecc391343f6'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '50% 52%' },
+  { place: 'Varkala', idx: 4, shot: 'WIDE', src: U('photo-1697193375091-f9bfe3d7ed7b'), mode: 'iris', fromScale: 1.06, toScale: 1.16, origin: 'center center' },
+  { place: 'Varkala', idx: 4, shot: 'DETAIL', src: U('photo-1621788546583-7ecc391343f6'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.52, origin: '50% 52%' },
   // 6. Kovalam
-  { src: U('photo-1576748135861-f254c1582530'), mode: 'whipLeft', fromScale: 1.05, toScale: 1.14, origin: 'center center' },
-  { src: U('photo-1621338318169-c6f87f8913c1'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.48, origin: '50% 44%' },
+  { place: 'Kovalam', idx: 5, shot: 'WIDE', src: U('photo-1576748135861-f254c1582530'), mode: 'whipLeft', fromScale: 1.05, toScale: 1.15, origin: 'center center' },
+  { place: 'Kovalam', idx: 5, shot: 'DETAIL', src: U('photo-1621338318169-c6f87f8913c1'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '50% 44%' },
 ]
+
+const PLACES = ['Munnar', 'Alleppey', 'Athirappilly', 'Wayanad', 'Varkala', 'Kovalam']
 
 // 11 jagged, randomly angled tear-shards covering 100% of the viewport seamlessly.
 const SHARDS = [
@@ -63,12 +65,13 @@ function shouldShowIntro() {
 // KERALA (0..5) -> top-left | TRIP (7..10) -> top-right
 // BU (12..13) -> bottom-left | DDY (14..16) -> bottom-right
 function getCornerVector(i) {
-  if (i <= 5) return { tx: -64, ty: -48, rz: -20 } // top-left
-  if (i >= 7 && i <= 10) return { tx: 64, ty: -48, rz: 20 } // top-right
-  if (i >= 12 && i <= 13) return { tx: -60, ty: 50, rz: 18 } // bottom-left
-  if (i >= 14) return { tx: 60, ty: 50, rz: -18 } // bottom-right
-  return { tx: 0, ty: 0, rz: 0 } // spaces
+  if (i <= 5) return { tx: -64, ty: -48, rz: -20 }
+  if (i >= 7 && i <= 10) return { tx: 64, ty: -48, rz: 20 }
+  if (i >= 12 && i <= 13) return { tx: -60, ty: 50, rz: 18 }
+  if (i >= 14) return { tx: 60, ty: 50, rz: -18 }
+  return { tx: 0, ty: 0, rz: 0 }
 }
+
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
 const lerp = (a, b, t) => a + (b - a) * t
 const range = (v, start, end) => clamp((v - start) / (end - start))
@@ -82,13 +85,24 @@ export default function IntroLoader() {
   const shardsWrapRef = useRef(null)
   const shardRefs = useRef([])
   const copyRef = useRef(null)
+  const titleLineRef = useRef(null)
   const charRefs = useRef([])
+  const hudRef = useRef(null)
+  const frameRef = useRef(null)
+  const placeNameRef = useRef(null)
+  const shotBadgeRef = useRef(null)
+  const chapterNumRef = useRef(null)
+  const chaptersRef = useRef(null)
+  const tickRefs = useRef([])
   const progressFillRef = useRef(null)
   const flashRef = useRef(null)
+  const sheenRef = useRef(null)
   const hintRef = useRef(null)
 
   const targetRef = useRef(0)
   const currentRef = useRef(0)
+  const prevPRef = useRef(0)
+  const activeSceneRef = useRef(-1)
   const completedRef = useRef(false)
   const lastTouchYRef = useRef(0)
 
@@ -184,21 +198,49 @@ export default function IntroLoader() {
       currentRef.current = Math.abs(targetRef.current - next) < 0.00025 ? targetRef.current : next
       const p = currentRef.current
 
-      // 1) Scroll-driven 2-shot place journey (wide establishing -> zoom-in detail)
+      // Smooth scroll velocity for organic kinetic energy
+      const vel = (p - prevPRef.current) / dt
+      prevPRef.current = p
+      const clampedVel = Math.max(-2.2, Math.min(2.2, vel))
+
       const isMobile = window.innerWidth <= 768
       const seqP = clamp(p / 0.85)
       const span = 1 / (count - 1)
 
+      // Compute current active scene for editorial cinema HUD
+      const activeSceneIdx = Math.min(count - 1, Math.floor(seqP * count))
+      if (activeSceneIdx !== activeSceneRef.current) {
+        activeSceneRef.current = activeSceneIdx
+        const meta = SCENES[activeSceneIdx]
+        if (placeNameRef.current) placeNameRef.current.textContent = meta.place.toUpperCase()
+        if (shotBadgeRef.current) shotBadgeRef.current.textContent = meta.shot
+        if (chapterNumRef.current) {
+          chapterNumRef.current.textContent = `0${meta.idx + 1} / 0${PLACES.length}`
+        }
+      }
+
+      // Update 6 slim chapter progress ticks directly (zero re-renders)
+      for (let c = 0; c < PLACES.length; c++) {
+        const tick = tickRefs.current[c]
+        if (!tick) continue
+        const cStart = c / PLACES.length
+        const cEnd = (c + 1) / PLACES.length
+        const fill = clamp((seqP - cStart) / (cEnd - cStart))
+        tick.style.transform = `scaleX(${fill.toFixed(3)})`
+      }
+
+      // 1) Scroll-driven 2-shot place journey (wide establishing -> optical zoom-in detail)
       for (let i = 0; i < count; i++) {
         const el = kfRefs.current[i]
         if (!el) continue
         const scene = SCENES[i]
 
         if (i === 0) {
-          const s = lerp(scene.fromScale, scene.toScale, range(seqP, 0, span * 1.3))
-          el.style.opacity = '1'
+          const s = lerp(scene.fromScale, scene.toScale, range(seqP, 0, span * 1.4))
+          const dim = lerp(1, 0.72, range(seqP, span * 0.6, span * 1.5))
+          el.style.opacity = `${dim.toFixed(3)}`
           el.style.visibility = 'visible'
-          el.style.transform = `translate3d(0, 0, 0) scale(${s})`
+          el.style.transform = `translate3d(0, 0, 0) scale(${s.toFixed(4)})`
           continue
         }
 
@@ -207,7 +249,8 @@ export default function IntroLoader() {
         const t = easeOutCubic(range(seqP, start, end))
         const settle = easeOutCubic(range(seqP, start, Math.min(1, end + span * 0.7)))
 
-        if (t <= 0.001) {
+        // Hide scenes far behind the current active stack to save GPU fill-rate
+        if (t <= 0.001 || i < activeSceneIdx - 1) {
           el.style.opacity = '0'
           el.style.visibility = 'hidden'
           continue
@@ -216,48 +259,61 @@ export default function IntroLoader() {
 
         const scale = lerp(scene.fromScale, scene.toScale, settle)
 
-        // Second shot of each place: silky zoom-in detail push (works identically on mobile & desktop!)
+        // Subtle dim on the outgoing layer when the next layer arrives for optical depth
+        const nextStart = i * span
+        const outDim = i < count - 1 ? lerp(1, 0.78, range(seqP, nextStart, nextStart + span * 0.8)) : 1
+
         if (scene.mode === 'detailZoom') {
           el.style.clipPath = 'none'
-          el.style.opacity = `${t}`
-          el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
+          el.style.opacity = `${(t * outDim).toFixed(3)}`
+          el.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(4)})`
           continue
         }
 
-        // On mobile GPUs, use flicker-free transform + opacity for wide transitions too
         if (isMobile) {
           el.style.clipPath = 'none'
-          el.style.opacity = `${t}`
-          el.style.transform = `translate3d(0, 0, 0) scale(${lerp(1.08, 1.0, settle)})`
+          el.style.opacity = `${(t * outDim).toFixed(3)}`
+          el.style.transform = `translate3d(0, 0, 0) scale(${lerp(1.08, 1.0, settle).toFixed(4)})`
           continue
         }
 
         if (scene.mode === 'wipeRight') {
-          el.style.opacity = '1'
-          el.style.clipPath = `inset(0% ${lerp(100, 0, t)}% 0% 0%)`
-          el.style.transform = `translate3d(${lerp(-4, 0, settle)}%, 0, 0) scale(${scale})`
+          el.style.opacity = `${outDim.toFixed(3)}`
+          el.style.clipPath = `inset(0% ${lerp(100, 0, t).toFixed(2)}% 0% 0%)`
+          el.style.transform = `translate3d(${lerp(-4, 0, settle).toFixed(2)}%, 0, 0) scale(${scale.toFixed(4)})`
         } else if (scene.mode === 'wipeUp') {
-          el.style.opacity = '1'
-          el.style.clipPath = `inset(${lerp(100, 0, t)}% 0% 0% 0%)`
-          el.style.transform = `translate3d(0, ${lerp(4, 0, settle)}%, 0) scale(${scale})`
+          el.style.opacity = `${outDim.toFixed(3)}`
+          el.style.clipPath = `inset(${lerp(100, 0, t).toFixed(2)}% 0% 0% 0%)`
+          el.style.transform = `translate3d(0, ${lerp(4, 0, settle).toFixed(2)}%, 0) scale(${scale.toFixed(4)})`
         } else if (scene.mode === 'diagonal') {
           const lead = lerp(-20, 130, t)
           const trail = Math.max(0, lead - 22)
-          el.style.opacity = '1'
-          el.style.clipPath = `polygon(0% 0%, ${Math.min(100, lead)}% 0%, ${Math.min(100, trail)}% 100%, 0% 100%)`
-          el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
+          el.style.opacity = `${outDim.toFixed(3)}`
+          el.style.clipPath = `polygon(0% 0%, ${Math.min(100, lead).toFixed(2)}% 0%, ${Math.min(100, trail).toFixed(2)}% 100%, 0% 100%)`
+          el.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(4)})`
         } else if (scene.mode === 'iris') {
-          el.style.opacity = '1'
-          el.style.clipPath = `circle(${lerp(0, 135, t)}% at 50% 50%)`
-          el.style.transform = `translate3d(0, 0, 0) scale(${scale})`
+          el.style.opacity = `${outDim.toFixed(3)}`
+          el.style.clipPath = `circle(${lerp(0, 135, t).toFixed(2)}% at 50% 50%)`
+          el.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(4)})`
         } else if (scene.mode === 'whipLeft') {
-          el.style.opacity = '1'
-          el.style.clipPath = `inset(0% 0% 0% ${lerp(100, 0, t)}%)`
-          el.style.transform = `translate3d(${lerp(5, 0, settle)}%, 0, 0) rotateZ(${lerp(-1.2, 0, settle)}deg) scale(${scale})`
+          el.style.opacity = `${outDim.toFixed(3)}`
+          el.style.clipPath = `inset(0% 0% 0% ${lerp(100, 0, t).toFixed(2)}%)`
+          el.style.transform = `translate3d(${lerp(5, 0, settle).toFixed(2)}%, 0, 0) rotateZ(${lerp(-1.2, 0, settle).toFixed(2)}deg) scale(${scale.toFixed(4)})`
         }
       }
 
-      // 2) Shatter final Kovalam lighthouse detail shot into 11 jagged torn shards (0.85 -> 1.0)
+      // 2) Cinema hairline HUD, chapter ticks & corner crop marks fade gently into shatter
+      const hudOut = range(p, 0.78, 0.88)
+      const hudOpacity = `${(1 - hudOut).toFixed(3)}`
+      if (hudRef.current) hudRef.current.style.opacity = hudOpacity
+      if (chaptersRef.current) chaptersRef.current.style.opacity = hudOpacity
+      if (frameRef.current) {
+        const frameScale = lerp(1.0, 1.045, range(p, 0.74, 0.9))
+        frameRef.current.style.transform = `translate3d(0, 0, 0) scale(${frameScale.toFixed(4)})`
+        frameRef.current.style.opacity = `${(1 - hudOut).toFixed(3)}`
+      }
+
+      // 3) Shatter final Kovalam detail shot into 11 jagged torn shards (0.85 -> 1.0)
       const tearing = p >= 0.85
       if (tearing) {
         if (stageRef.current) stageRef.current.style.opacity = '0'
@@ -270,24 +326,29 @@ export default function IntroLoader() {
           const s = SHARDS[i]
           const localT = easeOutCubic(clamp((rawExit - s.delay) / (1 - s.delay)))
           if (isMobile) {
-            el.style.transform = `translate3d(${s.tx * 0.8 * localT}vw, ${s.ty * 0.8 * localT}vh, 0) rotateZ(${s.rz * 0.55 * localT}deg) scale(${lerp(1.03, s.s, localT)})`
+            el.style.transform = `translate3d(${(s.tx * 0.8 * localT).toFixed(2)}vw, ${(s.ty * 0.8 * localT).toFixed(2)}vh, 0) rotateZ(${(s.rz * 0.55 * localT).toFixed(1)}deg) scale(${lerp(1.03, s.s, localT).toFixed(3)})`
           } else {
-            el.style.transform = `translate3d(${s.tx * localT}vw, ${s.ty * localT}vh, 0) rotateZ(${s.rz * localT}deg) rotateX(${s.rx * localT}deg) rotateY(${s.ry * localT}deg) scale(${lerp(1.06, s.s, localT)})`
+            el.style.transform = `translate3d(${(s.tx * localT).toFixed(2)}vw, ${(s.ty * localT).toFixed(2)}vh, 0) rotateZ(${(s.rz * localT).toFixed(1)}deg) rotateX(${(s.rx * localT).toFixed(1)}deg) rotateY(${(s.ry * localT).toFixed(1)}deg) scale(${lerp(1.06, s.s, localT).toFixed(3)})`
           }
-          el.style.opacity = `${lerp(1, 0, range(localT, 0.45, 1.0))}`
+          el.style.opacity = `${lerp(1, 0, range(localT, 0.45, 1.0)).toFixed(3)}`
         }
       } else {
         if (stageRef.current) stageRef.current.style.opacity = '1'
         if (shardsWrapRef.current) shardsWrapRef.current.style.opacity = '0'
       }
 
-      // 3) Subtle flash right at the crack moment
+      // 4) Luminous diagonal sheen sweep right before crack + warm radial flash at burst
+      if (sheenRef.current) {
+        const sheenT = range(p, 0.72, 0.9)
+        sheenRef.current.style.transform = `translate3d(${lerp(-130, 130, sheenT).toFixed(1)}%, 0, 0)`
+        sheenRef.current.style.opacity = `${(Math.sin(sheenT * Math.PI) * 0.45).toFixed(3)}`
+      }
       if (flashRef.current) {
-        const flashT = range(p, 0.83, 0.91)
-        flashRef.current.style.opacity = `${Math.sin(flashT * Math.PI) * 0.25}`
+        const flashT = range(p, 0.83, 0.92)
+        flashRef.current.style.opacity = `${(Math.sin(flashT * Math.PI) * 0.34).toFixed(3)}`
       }
 
-      // 4) Letters ripple subtly across scroll (desktop), then SPLIT & fly out to all 4 corners!
+      // 5) Letters ripple subtly with scroll velocity (desktop), then SPLIT to all 4 corners!
       const rawOut = range(p, 0.76, 1.0)
       const cornerEase = rawOut * rawOut * rawOut
       const total = letters.length
@@ -296,7 +357,7 @@ export default function IntroLoader() {
       for (let i = 0; i < total; i++) {
         const el = charRefs.current[i]
         if (!el) continue
-        const wave = isMobile ? 0 : Math.sin(clamp(p / 0.78) * Math.PI * 2 + i * 0.25) * 4 * (1 - rawOut)
+        const wave = isMobile ? 0 : Math.sin(clamp(p / 0.78) * Math.PI * 2 + i * 0.25) * 3.5 * (1 - rawOut)
         const v = getCornerVector(i)
         const tx = (v.tx * vwPx * cornerEase).toFixed(1)
         const ty = (v.ty * vhPx * cornerEase + wave).toFixed(1)
@@ -306,23 +367,29 @@ export default function IntroLoader() {
         el.style.opacity = `${lerp(1, 0, range(rawOut, 0.45, 0.96)).toFixed(3)}`
       }
 
-      // 5) Container starts hidden -> reveals smoothly on scroll -> holds cleanly as letters fly to corners
+      // Subtle kinetic velocity skew on the title line (desktop only)
+      if (titleLineRef.current && !isMobile) {
+        const skew = (clampedVel * -2.8 * (1 - rawOut)).toFixed(2)
+        titleLineRef.current.style.transform = `scale(1, 1.32) skewX(${skew}deg)`
+      }
+
+      // 6) Container starts hidden -> reveals smoothly on scroll with refined letter-spacing settle
       if (copyRef.current) {
         const revealIn = easeOutCubic(range(p, 0.05, 0.22))
-        const breathe = lerp(0.86, 1.04, revealIn)
-        const yOffset = lerp(26, 0, revealIn)
-        copyRef.current.style.transform = `translate3d(0, ${yOffset}px, 0) scale(${breathe})`
-        copyRef.current.style.opacity = `${revealIn}`
+        const breathe = lerp(0.88, 1.04, revealIn)
+        const yOffset = lerp(28, 0, revealIn)
+        copyRef.current.style.transform = `translate3d(0, ${yOffset.toFixed(1)}px, 0) scale(${breathe.toFixed(4)})`
+        copyRef.current.style.opacity = `${revealIn.toFixed(3)}`
       }
 
-      // 6) Progress bar
+      // 7) Bottom master progress bar locked 1:1 to damped scroll
       if (progressFillRef.current) {
-        progressFillRef.current.style.transform = `scaleX(${p})`
+        progressFillRef.current.style.transform = `scaleX(${p.toFixed(4)})`
       }
 
-      // 7) Scroll cue fades as soon as scrolling begins
+      // 8) Scroll cue fades cleanly once scrolling begins
       if (hintRef.current) {
-        hintRef.current.style.opacity = `${1 - range(p, 0.02, 0.1)}`
+        hintRef.current.style.opacity = `${(1 - range(p, 0.02, 0.1)).toFixed(3)}`
       }
 
       if (p >= 0.997 && targetRef.current >= 0.997) {
@@ -378,13 +445,39 @@ export default function IntroLoader() {
         ))}
         <div className="intro-loader__scrim" style={{ zIndex: 20 }} aria-hidden="true" />
         <div className="intro-loader__glow" style={{ zIndex: 21 }} aria-hidden="true" />
-        <div className="intro-loader__progress" style={{ zIndex: 22 }} aria-hidden="true">
-          <div
-            className="intro-loader__progress-fill"
-            ref={progressFillRef}
-            style={{ transform: 'scaleX(0)' }}
-          />
+        <div className="intro-loader__grain" style={{ zIndex: 22 }} aria-hidden="true" />
+        <div className="intro-loader__sheen" ref={sheenRef} style={{ zIndex: 23, opacity: 0 }} aria-hidden="true" />
+      </div>
+
+      {/* Editorial 35mm cinema crop frame */}
+      <div className="intro-loader__frame" ref={frameRef} aria-hidden="true">
+        <span className="intro-loader__corner intro-loader__corner--tl" />
+        <span className="intro-loader__corner intro-loader__corner--tr" />
+        <span className="intro-loader__corner intro-loader__corner--bl" />
+        <span className="intro-loader__corner intro-loader__corner--br" />
+      </div>
+
+      {/* Minimal cinema destination HUD */}
+      <div className="intro-loader__hud" ref={hudRef} aria-hidden="true">
+        <div className="intro-loader__hud-left">
+          <span className="intro-loader__dot" />
+          <span className="intro-loader__place" ref={placeNameRef}>MUNNAR</span>
+          <span className="intro-loader__shot" ref={shotBadgeRef}>WIDE</span>
         </div>
+        <div className="intro-loader__chapter" ref={chapterNumRef}>01 / 06</div>
+      </div>
+
+      {/* 6 slim chapter progress ticks along the bottom */}
+      <div className="intro-loader__chapters" ref={chaptersRef} aria-hidden="true">
+        {PLACES.map((place, c) => (
+          <div key={place} className="intro-loader__tick-track">
+            <span
+              ref={(el) => { tickRefs.current[c] = el }}
+              className="intro-loader__tick-fill"
+              style={{ transform: 'scaleX(0)' }}
+            />
+          </div>
+        ))}
       </div>
 
       {/* 11 jagged random torn shards using the final Kovalam shot */}
@@ -404,15 +497,15 @@ export default function IntroLoader() {
 
       <div className="intro-loader__flash" ref={flashRef} aria-hidden="true" style={{ opacity: 0 }} />
 
-      {/* Giant single-line uppercase brand text always visible & animated by scroll */}
+      {/* Giant single-line uppercase brand text (hidden initially, reveals on scroll, splits to 4 corners) */}
       <div
         className="intro-loader__copy intro-loader__copy--float"
         ref={copyRef}
-        style={{ zIndex: 30, opacity: 0, transform: 'translate3d(0, 26px, 0) scale(0.86)' }}
+        style={{ zIndex: 30, opacity: 0, transform: 'translate3d(0, 28px, 0) scale(0.88)' }}
         aria-hidden="true"
       >
         <div className="intro-loader__title-mask">
-          <div className="intro-loader__title-line intro-loader__title-line--single">
+          <div className="intro-loader__title-line intro-loader__title-line--single" ref={titleLineRef}>
             {BRAND_TEXT.split('').map((char, i) => (
               <span
                 key={i}
@@ -425,6 +518,14 @@ export default function IntroLoader() {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="intro-loader__progress" aria-hidden="true">
+        <div
+          className="intro-loader__progress-fill"
+          ref={progressFillRef}
+          style={{ transform: 'scaleX(0)' }}
+        />
       </div>
 
       {/* Animated mouse-wheel + chevron scroll indicator icon */}
