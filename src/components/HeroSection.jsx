@@ -189,10 +189,11 @@ export default function HeroSection() {
             draggable="false"
           />
 
-          {/* Expanding card-to-fullscreen layer: literally starts at exact card inset() with zero distortion */}
+          {/* Expanding card-to-fullscreen layer: literal clip-path on desktop, flicker-free GPU fade+zoom on mobile */}
           {expanding && expanding.from && (() => {
             const rootW = rootRef.current?.clientWidth || window.innerWidth || 1
             const rootH = rootRef.current?.clientHeight || window.innerHeight || 1
+            const isMobile = rootW <= 768
             const top = Math.max(0, expanding.from.top)
             const left = Math.max(0, expanding.from.left)
             const right = Math.max(0, rootW - (expanding.from.left + expanding.from.width))
@@ -208,18 +209,26 @@ export default function HeroSection() {
                   pointerEvents: 'none',
                   backfaceVisibility: 'hidden',
                   WebkitBackfaceVisibility: 'hidden',
-                  willChange: 'clip-path, transform',
+                  transform: 'translateZ(0)',
+                  willChange: isMobile ? 'opacity' : 'clip-path',
                 }}
-                initial={{
-                  clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round 28px)`,
-                }}
-                animate={{
-                  clipPath: 'inset(0px 0px 0px 0px round 0px)',
-                }}
+                initial={
+                  isMobile
+                    ? { opacity: 0 }
+                    : { clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round 28px)` }
+                }
+                animate={
+                  isMobile
+                    ? { opacity: 1 }
+                    : { clipPath: 'inset(0px 0px 0px 0px round 0px)' }
+                }
                 transition={{ duration: TRANSITION_DURATION, ease: EASE }}
                 onAnimationComplete={() => {
                   setBaseImage(expanding.image)
-                  setExpanding((curr) => (curr && curr.id === expanding.id ? null : curr))
+                  // Defer unmounting by 1 RAF so the new base image is painted before the overlay clears
+                  requestAnimationFrame(() => {
+                    setExpanding((curr) => (curr && curr.id === expanding.id ? null : curr))
+                  })
                 }}
               >
                 <motion.img
@@ -235,7 +244,7 @@ export default function HeroSection() {
                     WebkitBackfaceVisibility: 'hidden',
                     willChange: 'transform',
                   }}
-                  initial={{ scale: 1.07 }}
+                  initial={{ scale: isMobile ? 1.05 : 1.07 }}
                   animate={{ scale: 1 }}
                   transition={{ duration: TRANSITION_DURATION, ease: EASE }}
                   decoding="async"

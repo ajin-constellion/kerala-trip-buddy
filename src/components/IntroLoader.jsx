@@ -287,21 +287,23 @@ export default function IntroLoader() {
         flashRef.current.style.opacity = `${Math.sin(flashT * Math.PI) * 0.25}`
       }
 
-      // 4) Letters ripple subtly across scroll, then SPLIT & fly out to all 4 corners!
+      // 4) Letters ripple subtly across scroll (desktop), then SPLIT & fly out to all 4 corners!
       const rawOut = range(p, 0.76, 1.0)
-      const cornerEase = rawOut * rawOut * rawOut // accelerating corner burst
+      const cornerEase = rawOut * rawOut * rawOut
       const total = letters.length
+      const vhPx = window.innerHeight / 100
+      const vwPx = window.innerWidth / 100
       for (let i = 0; i < total; i++) {
         const el = charRefs.current[i]
         if (!el) continue
-        const wave = Math.sin(clamp(p / 0.78) * Math.PI * 2 + i * 0.25) * 4 * (1 - rawOut)
+        const wave = isMobile ? 0 : Math.sin(clamp(p / 0.78) * Math.PI * 2 + i * 0.25) * 4 * (1 - rawOut)
         const v = getCornerVector(i)
-        const tx = v.tx * cornerEase
-        const ty = v.ty * cornerEase
-        const rz = v.rz * cornerEase
-        const s = lerp(1.0, 2.8, cornerEase)
-        el.style.transform = `translate3d(${tx}vw, calc(${ty}vh + ${wave}px), 0) rotateZ(${rz}deg) scale(${s})`
-        el.style.opacity = `${lerp(1, 0, range(rawOut, 0.45, 0.96))}`
+        const tx = (v.tx * vwPx * cornerEase).toFixed(1)
+        const ty = (v.ty * vhPx * cornerEase + wave).toFixed(1)
+        const rz = (v.rz * cornerEase).toFixed(1)
+        const s = lerp(1.0, isMobile ? 2.1 : 2.8, cornerEase).toFixed(3)
+        el.style.transform = `translate3d(${tx}px, ${ty}px, 0) rotateZ(${rz}deg) scale(${s})`
+        el.style.opacity = `${lerp(1, 0, range(rawOut, 0.45, 0.96)).toFixed(3)}`
       }
 
       // 5) Container starts hidden -> reveals smoothly on scroll -> holds cleanly as letters fly to corners
