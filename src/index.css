@@ -3286,16 +3286,6 @@ img {
   color: #fdf7e4;
 }
 
-.intro-loader__shot {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(253, 247, 228, 0.34);
-  background: rgba(15, 14, 43, 0.42);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: rgba(253, 247, 228, 0.88);
-}
-
 .intro-loader__chapter {
   font-variant-numeric: tabular-nums;
   color: rgba(253, 247, 228, 0.88);

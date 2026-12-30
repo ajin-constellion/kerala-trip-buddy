@@ -90,7 +90,6 @@ export default function IntroLoader() {
   const hudRef = useRef(null)
   const frameRef = useRef(null)
   const placeNameRef = useRef(null)
-  const shotBadgeRef = useRef(null)
   const chapterNumRef = useRef(null)
   const chaptersRef = useRef(null)
   const tickRefs = useRef([])
@@ -213,7 +212,6 @@ export default function IntroLoader() {
         activeSceneRef.current = activeSceneIdx
         const meta = SCENES[activeSceneIdx]
         if (placeNameRef.current) placeNameRef.current.textContent = meta.place.toUpperCase()
-        if (shotBadgeRef.current) shotBadgeRef.current.textContent = meta.shot
         if (chapterNumRef.current) {
           chapterNumRef.current.textContent = `0${meta.idx + 1} / 0${PLACES.length}`
         }
@@ -462,7 +460,6 @@ export default function IntroLoader() {
         <div className="intro-loader__hud-left">
           <span className="intro-loader__dot" />
           <span className="intro-loader__place" ref={placeNameRef}>MUNNAR</span>
-          <span className="intro-loader__shot" ref={shotBadgeRef}>WIDE</span>
         </div>
         <div className="intro-loader__chapter" ref={chapterNumRef}>01 / 06</div>
       </div>
