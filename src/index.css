@@ -2745,13 +2745,53 @@ img {
   pointer-events: auto;
   perspective: 1400px;
   transform-style: preserve-3d;
+  will-change: opacity;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.intro-loader.is-exiting {
+.intro-loader.is-exiting,
+.intro-loader.is-exiting * {
   pointer-events: none;
+}
+
+/* GPU-only coordinated handoff: intro -> live homepage (no React re-renders).
+   Reveal window = 2450ms * 0.28 = 686ms; transitions <= 660ms finish before
+   dataset.intro is removed at p = 1, so there is zero jump at unmount. */
+html[data-intro="playing"] .ferro-progress-fill {
+  animation-play-state: paused;
+}
+
+html[data-intro="playing"] .hero-shell .ferro-bg {
+  transform: translate3d(0, 0, 0) scale(1.045);
+}
+
+html[data-intro="revealing"] .hero-shell .ferro-bg {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 0.66s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-intro="playing"] .hero-shell .ferro-content {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+html[data-intro="revealing"] .hero-shell .ferro-content {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.56s ease 0.05s, transform 0.60s cubic-bezier(0.22, 1, 0.36, 1) 0.05s;
+}
+
+html[data-intro="playing"] .navbar:not(.is-hidden) .navbar-pill {
+  opacity: 0;
+  transform: translate3d(0, -14px, 0);
+}
+
+html[data-intro="revealing"] .navbar:not(.is-hidden) .navbar-pill {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.48s ease 0.08s, transform 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
 }
 
 .intro-loader__stage {
@@ -2793,7 +2833,8 @@ img {
 .ferro-title,
 .ferro-char,
 .intro-loader__video,
-.intro-loader__shard,
+.intro-loader__curtain,
+.intro-loader__curtain-img,
 .intro-loader__char,
 .intro-loader__copy,
 .event-showcase__bg {
@@ -2807,10 +2848,6 @@ img {
     mix-blend-mode: normal;
     opacity: 0.4;
     animation: none;
-  }
-  .intro-loader__shards {
-    perspective: none;
-    -webkit-perspective: none;
   }
   .intro-loader__video {
     filter: none;
@@ -2834,23 +2871,78 @@ img {
   }
 }
 
-.intro-loader__shards {
+.intro-loader__curtains {
   position: absolute;
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  perspective: 1400px;
-  transform-style: preserve-3d;
+  overflow: hidden;
 }
 
-.intro-loader__shard {
+.intro-loader__curtain {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(50% + 1px);
+  overflow: hidden;
+  background: #0f0e2b;
+  will-change: transform;
+}
+
+.intro-loader__curtain--left {
+  left: 0;
+}
+
+.intro-loader__curtain--right {
+  right: 0;
+}
+
+.intro-loader__curtain::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 56px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.intro-loader__curtain--left::after {
+  right: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(8, 10, 40, 0.34) 88%, rgba(253, 247, 228, 0.16) 100%);
+}
+
+.intro-loader__curtain--right::after {
+  left: 0;
+  background: linear-gradient(270deg, transparent 0%, rgba(8, 10, 40, 0.34) 88%, rgba(253, 247, 228, 0.16) 100%);
+}
+
+.intro-loader__curtain-img {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 200%;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  will-change: transform, opacity;
+  transform: scale(1.13);
   transform-origin: center center;
+}
+
+.intro-loader__curtain-img--left {
+  left: 0;
+}
+
+.intro-loader__curtain-img--right {
+  right: 0;
+}
+
+.intro-loader__curtain-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 10, 40, 0.14) 0%, rgba(8, 10, 40, 0) 45%, rgba(8, 10, 40, 0.28) 100%);
 }
 
 .intro-loader__flash {
@@ -3420,6 +3512,7 @@ img {
   height: 3px;
   background: rgba(253, 247, 228, 0.14);
   z-index: 27;
+  will-change: opacity;
 }
 
 .intro-loader__progress-fill {

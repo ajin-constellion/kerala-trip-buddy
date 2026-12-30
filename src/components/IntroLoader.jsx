@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { heroSlides } from '../data/siteData'
 
 const BRAND_TEXT = 'KERALA TRIP BUDDY'
-const TOTAL_DURATION_MS = 4200 // silky unhurried cinema rhythm across 6 scenes + shatter
-const PRELOAD_TIMEOUT_MS = 1100 // max wait for image decode before starting smoothly
+const TOTAL_DURATION_MS = 2450 // snappy cinematic rhythm across 6 scenes + smooth reveal
+const FIRST_FRAME_TIMEOUT_MS = 220 // max wait for frame 0 decode before starting smoothly
+const REVEAL_START = 0.72
+const SCROLL_RELEASE_AT = 0.78
 
 // Plays on every full page load/reload of "/"; skips only in-app SPA navigation back to "/".
 let introPlayedThisLoad = false
@@ -21,36 +24,12 @@ const SCENES = [
 
 const PLACES = ['Munnar', 'Alleppey', 'Athirappilly', 'Wayanad', 'Varkala', 'Kovalam']
 
-// 11 jagged, randomly angled tear-shards covering 100% of the viewport seamlessly.
-const SHARDS = [
-  { clip: 'polygon(0% 0%, 29% 0%, 25% 24%, 14% 38%, 0% 34%)', tx: -76, ty: -62, rz: -34, rx: 28, ry: -24, s: 0.9, delay: 0.0 },
-  { clip: 'polygon(27% 0%, 58% 0%, 62% 22%, 44% 35%, 23% 26%)', tx: -14, ty: -82, rz: 20, rx: -32, ry: 16, s: 0.93, delay: 0.05 },
-  { clip: 'polygon(56% 0%, 82% 0%, 76% 29%, 59% 25%)', tx: 44, ty: -74, rz: 38, rx: 24, ry: 30, s: 0.86, delay: 0.02 },
-  { clip: 'polygon(80% 0%, 100% 0%, 100% 38%, 84% 44%, 74% 27%)', tx: 84, ty: -50, rz: -30, rx: -22, ry: -28, s: 0.91, delay: 0.08 },
-  { clip: 'polygon(0% 32%, 16% 36%, 29% 56%, 19% 74%, 0% 68%)', tx: -88, ty: 10, rz: -24, rx: 16, ry: 38, s: 0.88, delay: 0.04 },
-  { clip: 'polygon(14% 36%, 26% 23%, 46% 33%, 51% 62%, 27% 58%)', tx: -26, ty: 16, rz: 32, rx: -36, ry: -20, s: 1.06, delay: 0.0 },
-  { clip: 'polygon(43% 33%, 61% 21%, 76% 27%, 69% 58%, 49% 62%)', tx: 30, ty: -12, rz: -40, rx: 30, ry: 22, s: 1.05, delay: 0.03 },
-  { clip: 'polygon(74% 25%, 86% 42%, 100% 36%, 100% 72%, 81% 69%, 67% 56%)', tx: 90, ty: 22, rz: 28, rx: -20, ry: -34, s: 0.88, delay: 0.06 },
-  { clip: 'polygon(0% 66%, 21% 72%, 34% 100%, 0% 100%)', tx: -70, ty: 84, rz: 30, rx: -32, ry: 24, s: 0.9, delay: 0.07 },
-  { clip: 'polygon(19% 72%, 29% 55%, 51% 60%, 66% 100%, 31% 100%)', tx: -6, ty: 88, rz: -22, rx: 34, ry: -16, s: 0.93, delay: 0.02 },
-  { clip: 'polygon(49% 60%, 71% 56%, 83% 67%, 100% 70%, 100% 100%, 64% 100%)', tx: 62, ty: 80, rz: 38, rx: -30, ry: -24, s: 0.86, delay: 0.05 },
-]
-
 function shouldShowIntro() {
   if (typeof window === 'undefined') return false
   if (introPlayedThisLoad) return false
   if (window.location.pathname !== '/') return false
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
   return true
-}
-
-// Corner destination vectors for each character of "KERALA TRIP BUDDY"
-function getCornerVector(i) {
-  if (i <= 5) return { tx: -62, ty: -46, rz: -18 } // KERALA -> top-left
-  if (i >= 7 && i <= 10) return { tx: 62, ty: -46, rz: 18 } // TRIP -> top-right
-  if (i >= 12 && i <= 13) return { tx: -58, ty: 48, rz: 16 } // BU -> bottom-left
-  if (i >= 14) return { tx: 58, ty: 48, rz: -16 } // DDY -> bottom-right
-  return { tx: 0, ty: 0, rz: 0 }
 }
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
@@ -60,16 +39,24 @@ const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2
 const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2
 const easeOutQuint = (t) => 1 - Math.pow(1 - t, 5)
 
+const clearIntroAttr = () => {
+  try {
+    delete document.documentElement.dataset.intro
+  } catch {
+    // ignore if dataset deletion is restricted
+  }
+}
+
 export default function IntroLoader() {
   const [mounted, setMounted] = useState(shouldShowIntro)
 
+  const rootRef = useRef(null)
   const stageRef = useRef(null)
   const kfRefs = useRef([])
-  const shardsWrapRef = useRef(null)
-  const shardRefs = useRef([])
+  const curtainWrapRef = useRef(null)
+  const curtainLeftRef = useRef(null)
+  const curtainRightRef = useRef(null)
   const copyRef = useRef(null)
-  const titleLineRef = useRef(null)
-  const charRefs = useRef([])
   const hudRef = useRef(null)
   const frameRef = useRef(null)
   const placeNameRef = useRef(null)
@@ -77,6 +64,7 @@ export default function IntroLoader() {
   const chaptersRef = useRef(null)
   const tickRefs = useRef([])
   const progressFillRef = useRef(null)
+  const progressWrapRef = useRef(null)
   const flashRef = useRef(null)
   const sheenRef = useRef(null)
   const waveARef = useRef(null)
@@ -86,6 +74,8 @@ export default function IntroLoader() {
 
   const activeSceneRef = useRef(-1)
   const completedRef = useRef(false)
+  const revealingRef = useRef(false)
+  const scrollReleasedRef = useRef(false)
 
   useEffect(() => {
     if (!mounted) return undefined
@@ -96,20 +86,23 @@ export default function IntroLoader() {
       window.__lenis.stop()
       window.__lenis.scrollTo(0, { immediate: true })
     }
+    document.documentElement.dataset.intro = 'playing'
 
     let cancelled = false
     let rafId
+    let timeoutId
+
+    const releaseScroll = () => {
+      document.body.style.overflow = prevOverflow
+      if (window.__lenis) window.__lenis.start()
+    }
 
     const finish = () => {
       if (completedRef.current) return
       completedRef.current = true
       introPlayedThisLoad = true
-      document.body.style.overflow = prevOverflow
-      window.scrollTo(0, 0)
-      if (window.__lenis) {
-        window.__lenis.scrollTo(0, { immediate: true })
-        window.__lenis.start()
-      }
+      releaseScroll()
+      clearIntroAttr()
       setMounted(false)
     }
 
@@ -119,7 +112,6 @@ export default function IntroLoader() {
     window.addEventListener('keydown', onKeyDown)
 
     const count = SCENES.length
-    const letters = BRAND_TEXT.split('')
 
     const startTimeline = () => {
       if (cancelled) return
@@ -135,8 +127,19 @@ export default function IntroLoader() {
 
         const p = clamp(elapsedMs / TOTAL_DURATION_MS)
         const isMobile = window.innerWidth <= 768
-        const seqP = clamp(p / 0.78)
+        const seqP = clamp(p / REVEAL_START)
         const span = 1 / (count - 1)
+
+        // Coordinate the live homepage handoff via dataset + class, with zero React re-renders
+        if (p >= REVEAL_START && !revealingRef.current) {
+          revealingRef.current = true
+          document.documentElement.dataset.intro = 'revealing'
+          rootRef.current?.classList.add('is-exiting')
+        }
+        if (p >= SCROLL_RELEASE_AT && !scrollReleasedRef.current) {
+          scrollReleasedRef.current = true
+          releaseScroll()
+        }
 
         // Update editorial destination HUD smoothly
         const activeSceneIdx = Math.min(count - 1, Math.floor(seqP * count))
@@ -222,42 +225,41 @@ export default function IntroLoader() {
         }
 
         // 2) Cinema hairline HUD & corner crop marks fade seamlessly into the shatter
-        const hudOut = easeInOutSine(range(p, 0.72, 0.84))
+        const hudOut = easeInOutSine(range(p, 0.64, 0.76))
         const hudOpacity = `${(1 - hudOut).toFixed(3)}`
         if (hudRef.current) hudRef.current.style.opacity = hudOpacity
         if (chaptersRef.current) chaptersRef.current.style.opacity = hudOpacity
+        if (progressWrapRef.current) progressWrapRef.current.style.opacity = hudOpacity
         if (frameRef.current) {
-          const frameScale = lerp(1.0, 1.05, easeInOutSine(range(p, 0.7, 0.86)))
+          const frameScale = lerp(1.0, 1.05, easeInOutSine(range(p, 0.62, 0.76)))
           frameRef.current.style.transform = `translate3d(0, 0, 0) scale(${frameScale.toFixed(4)})`
-          frameRef.current.style.opacity = `${(1 - hudOut).toFixed(3)}`
+          frameRef.current.style.opacity = hudOpacity
         }
 
-        // 3) Smooth 11-shard jagged shatter into the live hero (0.78 -> 1.0)
-        const tearing = p >= 0.78
-        if (tearing) {
-          if (stageRef.current) stageRef.current.style.opacity = '0'
-          if (shardsWrapRef.current) shardsWrapRef.current.style.opacity = '1'
+        // 3) Smooth theatrical split-curtain reveal into the live hero (0.72 -> 1.0)
+        const opening = p >= REVEAL_START
+        if (opening) {
+          // Stage fades softly beneath the full-coverage curtain panels for a seamless handoff
+          if (stageRef.current) {
+            stageRef.current.style.opacity = `${(1 - easeInOutSine(range(p, REVEAL_START, REVEAL_START + 0.05))).toFixed(3)}`
+          }
+          if (curtainWrapRef.current) curtainWrapRef.current.style.opacity = '1'
 
-          const rawExit = range(p, 0.78, 1.0)
-          for (let i = 0; i < SHARDS.length; i++) {
-            const el = shardRefs.current[i]
-            if (!el) continue
-            const s = SHARDS[i]
-            const localT = easeInOutCubic(clamp((rawExit - s.delay) / (1 - s.delay)))
-            if (isMobile) {
-              el.style.transform = `translate3d(${(s.tx * 0.8 * localT).toFixed(2)}vw, ${(s.ty * 0.8 * localT).toFixed(2)}vh, 0) rotateZ(${(s.rz * 0.5 * localT).toFixed(1)}deg) scale(${lerp(1.04, s.s, localT).toFixed(3)})`
-            } else {
-              el.style.transform = `translate3d(${(s.tx * localT).toFixed(2)}vw, ${(s.ty * localT).toFixed(2)}vh, 0) rotateZ(${(s.rz * localT).toFixed(1)}deg) rotateX(${(s.rx * localT).toFixed(1)}deg) rotateY(${(s.ry * localT).toFixed(1)}deg) scale(${lerp(1.06, s.s, localT).toFixed(3)})`
-            }
-            el.style.opacity = `${lerp(1, 0, easeInOutSine(range(localT, 0.4, 1.0))).toFixed(3)}`
+          const openT = easeInOutCubic(range(p, REVEAL_START, 1.0))
+          const slidePct = (102 * openT).toFixed(2)
+          if (curtainLeftRef.current) {
+            curtainLeftRef.current.style.transform = `translate3d(-${slidePct}%, 0, 0)`
+          }
+          if (curtainRightRef.current) {
+            curtainRightRef.current.style.transform = `translate3d(${slidePct}%, 0, 0)`
           }
         } else {
           if (stageRef.current) stageRef.current.style.opacity = '1'
-          if (shardsWrapRef.current) shardsWrapRef.current.style.opacity = '0'
+          if (curtainWrapRef.current) curtainWrapRef.current.style.opacity = '0'
         }
 
         // 4) 4-directional glassy wavy glow ribbons flowing across ALL intro images
-        const waveFade = 1 - easeInOutSine(range(p, 0.78, 0.94))
+        const waveFade = 1 - easeInOutSine(range(p, REVEAL_START, 0.94))
         if (waveARef.current) {
           // Left -> Right warm golden wave
           const xA = lerp(-62, 62, p)
@@ -293,52 +295,33 @@ export default function IntroLoader() {
 
         // Luminous diagonal sheen sweep + soft warm radial flash at crack moment
         if (sheenRef.current) {
-          const sheenT = range(p, 0.64, 0.84)
+          const sheenT = range(p, 0.58, 0.78)
           sheenRef.current.style.transform = `translate3d(${lerp(-130, 130, easeInOutSine(sheenT)).toFixed(1)}%, 0, 0)`
           sheenRef.current.style.opacity = `${(Math.sin(sheenT * Math.PI) * 0.42).toFixed(3)}`
         }
         if (flashRef.current) {
-          const flashT = range(p, 0.76, 0.88)
-          flashRef.current.style.opacity = `${(Math.sin(flashT * Math.PI) * 0.28).toFixed(3)}`
+          const flashT = range(p, 0.70, 0.84)
+          flashRef.current.style.opacity = `${(Math.sin(flashT * Math.PI) * 0.14).toFixed(3)}`
         }
 
-        // 5) Smooth 4-corner word split & fade (0.72 -> 1.0)
-        const rawOut = range(p, 0.72, 1.0)
-        const cornerEase = easeInOutCubic(rawOut)
-        const total = letters.length
-        const vhPx = window.innerHeight / 100
-        const vwPx = window.innerWidth / 100
-        for (let i = 0; i < total; i++) {
-          const el = charRefs.current[i]
-          if (!el) continue
-          const wave = isMobile ? 0 : Math.sin(clamp(p / 0.72) * Math.PI * 2 + i * 0.24) * 3.0 * (1 - rawOut)
-          const v = getCornerVector(i)
-          const tx = (v.tx * vwPx * cornerEase).toFixed(1)
-          const ty = (v.ty * vhPx * cornerEase + wave).toFixed(1)
-          const rz = (v.rz * cornerEase).toFixed(1)
-          const s = lerp(1.0, isMobile ? 2.0 : 2.6, cornerEase).toFixed(3)
-          el.style.transform = `translate3d(${tx}px, ${ty}px, 0) rotateZ(${rz}deg) scale(${s})`
-          el.style.opacity = `${lerp(1, 0, easeInOutSine(range(rawOut, 0.42, 0.96))).toFixed(3)}`
-        }
-
-        // Subtle silky breathing tilt on desktop
-        if (titleLineRef.current && !isMobile) {
-          const skew = (Math.sin(p * Math.PI * 2) * -1.8 * (1 - rawOut)).toFixed(2)
-          titleLineRef.current.style.transform = `scale(1, 1.32) skewX(${skew}deg)`
-        }
-
-        // 6) Title reveals smoothly after opening Munnar beat
+        // 5) Brand title reveals calmly in place, breathes gently, and fades out cleanly before the reveal clears
         if (copyRef.current) {
-          const revealIn = easeOutQuint(range(p, 0.06, 0.26))
-          const breathe = lerp(0.9, 1.04, easeInOutSine(range(p, 0.06, 0.72)))
-          const yOffset = lerp(24, 0, revealIn)
+          const revealIn = easeOutQuint(range(p, 0.04, 0.22))
+          const fadeOut = easeInOutSine(range(p, 0.62, 0.80))
+          const breathe = lerp(0.96, 1.03, easeInOutSine(range(p, 0.04, 0.80)))
+          const yOffset = lerp(16, 0, revealIn) - lerp(0, 6, fadeOut)
           copyRef.current.style.transform = `translate3d(0, ${yOffset.toFixed(1)}px, 0) scale(${breathe.toFixed(4)})`
-          copyRef.current.style.opacity = `${revealIn.toFixed(3)}`
+          copyRef.current.style.opacity = `${(revealIn * (1 - fadeOut)).toFixed(3)}`
         }
 
         // 7) Master progress bar locked 1:1
         if (progressFillRef.current) {
           progressFillRef.current.style.transform = `scaleX(${p.toFixed(4)})`
+        }
+
+        // Seamless tail unmount: fade the whole overlay to 0 before setMounted(false)
+        if (rootRef.current) {
+          rootRef.current.style.opacity = `${(1 - easeInOutSine(range(p, 0.88, 1.0))).toFixed(3)}`
         }
 
         if (p >= 1) {
@@ -352,23 +335,32 @@ export default function IntroLoader() {
       rafId = requestAnimationFrame(render)
     }
 
-    // Pre-decode all 6 scene images so transitions never hitch or pop mid-flight
-    const decodeAll = Promise.allSettled(
-      SCENES.map((s) => {
-        const img = new Image()
-        img.src = s.src
-        return img.decode ? img.decode() : new Promise((r) => { img.onload = r; img.onerror = r })
-      })
-    )
-    const maxWait = new Promise((r) => setTimeout(r, PRELOAD_TIMEOUT_MS))
-    Promise.race([decodeAll, maxWait]).then(startTimeline)
+    const decodeImage = (src) => {
+      const img = new Image()
+      img.src = src
+      if (img.decode) return img.decode().catch(() => {})
+      return new Promise((r) => { img.onload = r; img.onerror = r })
+    }
+
+    // Decode remaining scenes and the live hero's first frame in parallel — never blocks frame 0
+    Promise.allSettled([
+      ...SCENES.slice(1).map((s) => decodeImage(s.src)),
+      decodeImage(heroSlides[0].image),
+    ])
+
+    // Start the timeline as soon as SCENES[0] is decoded or after a 220ms cap
+    const firstFrame = decodeImage(SCENES[0].src)
+    const firstFrameWait = new Promise((r) => { timeoutId = setTimeout(r, FIRST_FRAME_TIMEOUT_MS) })
+    Promise.race([firstFrame, firstFrameWait]).then(startTimeline)
 
     return () => {
       cancelled = true
       cancelAnimationFrame(rafId)
+      clearTimeout(timeoutId)
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = prevOverflow
       if (window.__lenis) window.__lenis.start()
+      clearIntroAttr()
     }
   }, [mounted])
 
@@ -379,6 +371,7 @@ export default function IntroLoader() {
   return (
     <div
       className="intro-loader"
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label="Kerala Trip Buddy intro"
@@ -442,47 +435,41 @@ export default function IntroLoader() {
         ))}
       </div>
 
-      {/* 11 jagged random torn shards using the final Kovalam shot */}
-      <div className="intro-loader__shards" ref={shardsWrapRef} aria-hidden="true" style={{ opacity: 0 }}>
-        {SHARDS.map((shard, i) => (
+      {/* Smooth split-curtain reveal using the final Kovalam shot */}
+      <div className="intro-loader__curtains" ref={curtainWrapRef} aria-hidden="true" style={{ opacity: 0 }}>
+        <div className="intro-loader__curtain intro-loader__curtain--left" ref={curtainLeftRef}>
           <div
-            key={i}
-            ref={(el) => { shardRefs.current[i] = el }}
-            className="intro-loader__shard"
-            style={{
-              clipPath: shard.clip,
-              backgroundImage: `url("${finalScene}")`,
-            }}
+            className="intro-loader__curtain-img intro-loader__curtain-img--left"
+            style={{ backgroundImage: `url("${finalScene}")` }}
           />
-        ))}
+          <div className="intro-loader__curtain-scrim" />
+        </div>
+        <div className="intro-loader__curtain intro-loader__curtain--right" ref={curtainRightRef}>
+          <div
+            className="intro-loader__curtain-img intro-loader__curtain-img--right"
+            style={{ backgroundImage: `url("${finalScene}")` }}
+          />
+          <div className="intro-loader__curtain-scrim" />
+        </div>
       </div>
 
       <div className="intro-loader__flash" ref={flashRef} aria-hidden="true" style={{ opacity: 0 }} />
 
-      {/* Giant single-line uppercase brand text (hidden initially, reveals smoothly, splits to 4 corners) */}
+      {/* Centered uppercase brand text: reveals softly and fades out cleanly */}
       <div
         className="intro-loader__copy intro-loader__copy--float"
         ref={copyRef}
-        style={{ zIndex: 30, opacity: 0, transform: 'translate3d(0, 24px, 0) scale(0.9)' }}
+        style={{ zIndex: 30, opacity: 0, transform: 'translate3d(0, 16px, 0) scale(0.96)' }}
         aria-hidden="true"
       >
         <div className="intro-loader__title-mask">
-          <div className="intro-loader__title-line intro-loader__title-line--single" ref={titleLineRef}>
-            {BRAND_TEXT.split('').map((char, i) => (
-              <span
-                key={i}
-                ref={(el) => { charRefs.current[i] = el }}
-                className="intro-loader__char"
-                style={{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}
-              >
-                {char === ' ' ? '\u00A0' : char}
-              </span>
-            ))}
+          <div className="intro-loader__title-line intro-loader__title-line--single">
+            {BRAND_TEXT}
           </div>
         </div>
       </div>
 
-      <div className="intro-loader__progress" aria-hidden="true">
+      <div className="intro-loader__progress" ref={progressWrapRef} aria-hidden="true">
         <div
           className="intro-loader__progress-fill"
           ref={progressFillRef}
