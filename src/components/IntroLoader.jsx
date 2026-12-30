@@ -1,35 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 
 const BRAND_TEXT = 'KERALA TRIP BUDDY'
-const SCROLL_RANGE = 3800 // generous smooth virtual px across 6 place pairs (12 shots) + shatter
-const DAMPING = 10.5 // frame-rate-independent exponential smoothing
-const INTRO_STORAGE_KEY = 'ktb-intro-played'
+const TOTAL_DURATION_MS = 3400 // short, punchy, hands-free cinema intro (3.4s)
+
+// Plays on every full page load/reload of "/"; skips only in-app SPA navigation back to "/".
+let introPlayedThisLoad = false
 
 const U = (id, w = 1400) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=78&fm=webp`
 
-// 6 iconic Kerala places — ONLY pure landscape/place photos (no people/portraits).
-// Each place plays as a 2-shot cinematic pair:
-//   Shot A: Wide establishing view
-//   Shot B: Tighter zoom-in detail view of the same place
+// 6 iconic Kerala places — pure landscape/place photos (no portraits).
 const SCENES = [
-  // 1. Munnar
-  { place: 'Munnar', idx: 0, shot: 'WIDE', src: U('photo-1673118857603-6ded0315bc4f'), mode: 'base', fromScale: 1.0, toScale: 1.14, origin: 'center center' },
-  { place: 'Munnar', idx: 0, shot: 'DETAIL', src: U('photo-1715836935146-fc56aa4aa95e'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.5, origin: '50% 62%' },
-  // 2. Alleppey
-  { place: 'Alleppey', idx: 1, shot: 'WIDE', src: U('photo-1593693411515-c20261bcad6e'), mode: 'wipeRight', fromScale: 1.04, toScale: 1.15, origin: 'center center' },
-  { place: 'Alleppey', idx: 1, shot: 'DETAIL', src: U('photo-1677475455506-1e429162f44f'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.52, origin: '48% 58%' },
-  // 3. Athirappilly
-  { place: 'Athirappilly', idx: 2, shot: 'WIDE', src: U('photo-1771837099655-7cfa1649af3d'), mode: 'wipeUp', fromScale: 1.05, toScale: 1.15, origin: 'center center' },
-  { place: 'Athirappilly', idx: 2, shot: 'DETAIL', src: U('photo-1633037499870-d105eb8b1daf'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '50% 45%' },
-  // 4. Wayanad
-  { place: 'Wayanad', idx: 3, shot: 'WIDE', src: U('photo-1691342538271-5a97b7c1c089'), mode: 'diagonal', fromScale: 1.04, toScale: 1.15, origin: 'center center' },
-  { place: 'Wayanad', idx: 3, shot: 'DETAIL', src: U('photo-1630938819488-ba7d1440d48b'), mode: 'detailZoom', fromScale: 1.24, toScale: 1.48, origin: '52% 55%' },
-  // 5. Varkala
-  { place: 'Varkala', idx: 4, shot: 'WIDE', src: U('photo-1697193375091-f9bfe3d7ed7b'), mode: 'iris', fromScale: 1.06, toScale: 1.16, origin: 'center center' },
-  { place: 'Varkala', idx: 4, shot: 'DETAIL', src: U('photo-1621788546583-7ecc391343f6'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.52, origin: '50% 52%' },
-  // 6. Kovalam
-  { place: 'Kovalam', idx: 5, shot: 'WIDE', src: U('photo-1576748135861-f254c1582530'), mode: 'whipLeft', fromScale: 1.05, toScale: 1.15, origin: 'center center' },
-  { place: 'Kovalam', idx: 5, shot: 'DETAIL', src: U('photo-1621338318169-c6f87f8913c1'), mode: 'detailZoom', fromScale: 1.26, toScale: 1.5, origin: '50% 44%' },
+  { place: 'Munnar', idx: 0, src: U('photo-1673118857603-6ded0315bc4f'), mode: 'base', fromScale: 1.0, toScale: 1.12, origin: 'center center' },
+  { place: 'Alleppey', idx: 1, src: U('photo-1593693411515-c20261bcad6e'), mode: 'wipeRight', fromScale: 1.04, toScale: 1.14, origin: 'center center' },
+  { place: 'Athirappilly', idx: 2, src: U('photo-1771837099655-7cfa1649af3d'), mode: 'wipeUp', fromScale: 1.05, toScale: 1.14, origin: 'center center' },
+  { place: 'Wayanad', idx: 3, src: U('photo-1691342538271-5a97b7c1c089'), mode: 'diagonal', fromScale: 1.04, toScale: 1.14, origin: 'center center' },
+  { place: 'Varkala', idx: 4, src: U('photo-1697193375091-f9bfe3d7ed7b'), mode: 'iris', fromScale: 1.06, toScale: 1.15, origin: 'center center' },
+  { place: 'Kovalam', idx: 5, src: U('photo-1576748135861-f254c1582530'), mode: 'whipLeft', fromScale: 1.05, toScale: 1.14, origin: 'center center' },
 ]
 
 const PLACES = ['Munnar', 'Alleppey', 'Athirappilly', 'Wayanad', 'Varkala', 'Kovalam']
@@ -51,14 +37,10 @@ const SHARDS = [
 
 function shouldShowIntro() {
   if (typeof window === 'undefined') return false
+  if (introPlayedThisLoad) return false
   if (window.location.pathname !== '/') return false
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
-
-  try {
-    return localStorage.getItem(INTRO_STORAGE_KEY) !== '1'
-  } catch {
-    return true
-  }
+  return true
 }
 
 // Corner destination vectors for each character of "KERALA TRIP BUDDY"
@@ -96,14 +78,10 @@ export default function IntroLoader() {
   const progressFillRef = useRef(null)
   const flashRef = useRef(null)
   const sheenRef = useRef(null)
-  const hintRef = useRef(null)
 
-  const targetRef = useRef(0)
-  const currentRef = useRef(0)
-  const prevPRef = useRef(0)
   const activeSceneRef = useRef(-1)
   const completedRef = useRef(false)
-  const lastTouchYRef = useRef(0)
+  const startTimeRef = useRef(0)
 
   useEffect(() => {
     if (!mounted) return undefined
@@ -118,92 +96,32 @@ export default function IntroLoader() {
     const finish = () => {
       if (completedRef.current) return
       completedRef.current = true
-      try {
-        localStorage.setItem(INTRO_STORAGE_KEY, '1')
-      } catch {
-        // ignore storage errors
-      }
+      introPlayedThisLoad = true
       document.body.style.overflow = prevOverflow
       window.scrollTo(0, 0)
       if (window.__lenis) {
         window.__lenis.scrollTo(0, { immediate: true })
+        window.__lenis.start()
       }
       setMounted(false)
-      setTimeout(() => {
-        window.scrollTo(0, 0)
-        if (window.__lenis) {
-          window.__lenis.scrollTo(0, { immediate: true })
-          window.__lenis.start()
-        }
-      }, 120)
-    }
-
-    const addDelta = (deltaY) => {
-      if (completedRef.current) return
-      const clamped = Math.max(-220, Math.min(220, deltaY))
-      targetRef.current = clamp(targetRef.current + clamped / SCROLL_RANGE)
-    }
-
-    const onWheel = (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      addDelta(e.deltaY)
-    }
-
-    const onTouchStart = (e) => {
-      if (e.touches.length) lastTouchYRef.current = e.touches[0].clientY
-    }
-
-    const onTouchMove = (e) => {
-      if (!e.touches.length) return
-      e.preventDefault()
-      e.stopPropagation()
-      const y = e.touches[0].clientY
-      const deltaY = (lastTouchYRef.current - y) * 2.0
-      lastTouchYRef.current = y
-      addDelta(deltaY)
     }
 
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        targetRef.current = 1
-      } else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-        e.preventDefault()
-        e.stopPropagation()
-        addDelta(180)
-      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-        e.preventDefault()
-        e.stopPropagation()
-        addDelta(-180)
-      }
+      if (e.key === 'Escape') finish()
     }
 
-    window.addEventListener('wheel', onWheel, { passive: false, capture: true })
-    window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
-    window.addEventListener('keydown', onKeyDown, { capture: true })
+    window.addEventListener('keydown', onKeyDown)
 
     const count = SCENES.length
     const letters = BRAND_TEXT.split('')
-    let lastTime = performance.now()
+    startTimeRef.current = performance.now()
     let rafId
 
     const render = (now) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000))
-      lastTime = now
-
-      const alpha = 1 - Math.exp(-DAMPING * dt)
-      const next = lerp(currentRef.current, targetRef.current, alpha)
-      currentRef.current = Math.abs(targetRef.current - next) < 0.00025 ? targetRef.current : next
-      const p = currentRef.current
-
-      // Smooth scroll velocity for organic kinetic energy
-      const vel = (p - prevPRef.current) / dt
-      prevPRef.current = p
-      const clampedVel = Math.max(-2.2, Math.min(2.2, vel))
-
+      const elapsed = now - startTimeRef.current
+      const p = clamp(elapsed / TOTAL_DURATION_MS)
       const isMobile = window.innerWidth <= 768
-      const seqP = clamp(p / 0.85)
+      const seqP = clamp(p / 0.8)
       const span = 1 / (count - 1)
 
       // Compute current active scene for editorial cinema HUD
@@ -301,23 +219,23 @@ export default function IntroLoader() {
       }
 
       // 2) Cinema hairline HUD, chapter ticks & corner crop marks fade gently into shatter
-      const hudOut = range(p, 0.78, 0.88)
+      const hudOut = range(p, 0.72, 0.84)
       const hudOpacity = `${(1 - hudOut).toFixed(3)}`
       if (hudRef.current) hudRef.current.style.opacity = hudOpacity
       if (chaptersRef.current) chaptersRef.current.style.opacity = hudOpacity
       if (frameRef.current) {
-        const frameScale = lerp(1.0, 1.045, range(p, 0.74, 0.9))
+        const frameScale = lerp(1.0, 1.045, range(p, 0.7, 0.86))
         frameRef.current.style.transform = `translate3d(0, 0, 0) scale(${frameScale.toFixed(4)})`
         frameRef.current.style.opacity = `${(1 - hudOut).toFixed(3)}`
       }
 
-      // 3) Shatter final Kovalam detail shot into 11 jagged torn shards (0.85 -> 1.0)
-      const tearing = p >= 0.85
+      // 3) Shatter final Kovalam shot into 11 jagged torn shards (0.8 -> 1.0)
+      const tearing = p >= 0.8
       if (tearing) {
         if (stageRef.current) stageRef.current.style.opacity = '0'
         if (shardsWrapRef.current) shardsWrapRef.current.style.opacity = '1'
 
-        const rawExit = range(p, 0.85, 1.0)
+        const rawExit = range(p, 0.8, 1.0)
         for (let i = 0; i < SHARDS.length; i++) {
           const el = shardRefs.current[i]
           if (!el) continue
@@ -337,17 +255,17 @@ export default function IntroLoader() {
 
       // 4) Luminous diagonal sheen sweep right before crack + warm radial flash at burst
       if (sheenRef.current) {
-        const sheenT = range(p, 0.72, 0.9)
+        const sheenT = range(p, 0.68, 0.86)
         sheenRef.current.style.transform = `translate3d(${lerp(-130, 130, sheenT).toFixed(1)}%, 0, 0)`
         sheenRef.current.style.opacity = `${(Math.sin(sheenT * Math.PI) * 0.45).toFixed(3)}`
       }
       if (flashRef.current) {
-        const flashT = range(p, 0.83, 0.92)
+        const flashT = range(p, 0.78, 0.88)
         flashRef.current.style.opacity = `${(Math.sin(flashT * Math.PI) * 0.34).toFixed(3)}`
       }
 
       // 5) Letters ripple subtly with scroll velocity (desktop), then SPLIT to all 4 corners!
-      const rawOut = range(p, 0.76, 1.0)
+      const rawOut = range(p, 0.72, 1.0)
       const cornerEase = rawOut * rawOut * rawOut
       const total = letters.length
       const vhPx = window.innerHeight / 100
@@ -355,7 +273,7 @@ export default function IntroLoader() {
       for (let i = 0; i < total; i++) {
         const el = charRefs.current[i]
         if (!el) continue
-        const wave = isMobile ? 0 : Math.sin(clamp(p / 0.78) * Math.PI * 2 + i * 0.25) * 3.5 * (1 - rawOut)
+        const wave = isMobile ? 0 : Math.sin(clamp(p / 0.72) * Math.PI * 2 + i * 0.25) * 3.5 * (1 - rawOut)
         const v = getCornerVector(i)
         const tx = (v.tx * vwPx * cornerEase).toFixed(1)
         const ty = (v.ty * vhPx * cornerEase + wave).toFixed(1)
@@ -365,32 +283,27 @@ export default function IntroLoader() {
         el.style.opacity = `${lerp(1, 0, range(rawOut, 0.45, 0.96)).toFixed(3)}`
       }
 
-      // Subtle kinetic velocity skew on the title line (desktop only)
+      // Subtle steady cinematic tilt on desktop
       if (titleLineRef.current && !isMobile) {
-        const skew = (clampedVel * -2.8 * (1 - rawOut)).toFixed(2)
+        const skew = (Math.sin(p * Math.PI * 2) * -2.2 * (1 - rawOut)).toFixed(2)
         titleLineRef.current.style.transform = `scale(1, 1.32) skewX(${skew}deg)`
       }
 
-      // 6) Container starts hidden -> reveals smoothly on scroll with refined letter-spacing settle
+      // 6) Container starts hidden -> reveals fast during intro
       if (copyRef.current) {
-        const revealIn = easeOutCubic(range(p, 0.05, 0.22))
+        const revealIn = easeOutCubic(range(p, 0.06, 0.2))
         const breathe = lerp(0.88, 1.04, revealIn)
         const yOffset = lerp(28, 0, revealIn)
         copyRef.current.style.transform = `translate3d(0, ${yOffset.toFixed(1)}px, 0) scale(${breathe.toFixed(4)})`
         copyRef.current.style.opacity = `${revealIn.toFixed(3)}`
       }
 
-      // 7) Bottom master progress bar locked 1:1 to damped scroll
+      // 7) Bottom master progress bar locked 1:1 to timeline
       if (progressFillRef.current) {
         progressFillRef.current.style.transform = `scaleX(${p.toFixed(4)})`
       }
 
-      // 8) Scroll cue fades cleanly once scrolling begins
-      if (hintRef.current) {
-        hintRef.current.style.opacity = `${(1 - range(p, 0.02, 0.1)).toFixed(3)}`
-      }
-
-      if (p >= 0.997 && targetRef.current >= 0.997) {
+      if (p >= 1) {
         finish()
         return
       }
@@ -402,10 +315,7 @@ export default function IntroLoader() {
 
     return () => {
       cancelAnimationFrame(rafId)
-      window.removeEventListener('wheel', onWheel, { capture: true })
-      window.removeEventListener('touchstart', onTouchStart, { capture: true })
-      window.removeEventListener('touchmove', onTouchMove, { capture: true })
-      window.removeEventListener('keydown', onKeyDown, { capture: true })
+      window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = prevOverflow
       if (window.__lenis) window.__lenis.start()
     }
@@ -523,17 +433,6 @@ export default function IntroLoader() {
           ref={progressFillRef}
           style={{ transform: 'scaleX(0)' }}
         />
-      </div>
-
-      {/* Animated mouse-wheel + chevron scroll indicator icon */}
-      <div className="intro-loader__scroll-cue" ref={hintRef} aria-hidden="true">
-        <svg className="intro-loader__mouse" viewBox="0 0 28 42" fill="none">
-          <rect x="2" y="2" width="24" height="38" rx="12" stroke="currentColor" strokeWidth="2" />
-          <line className="intro-loader__mouse-wheel" x1="14" y1="10" x2="14" y2="17" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-        </svg>
-        <svg className="intro-loader__chevron" viewBox="0 0 20 12" fill="none">
-          <path d="M2 2l8 8 8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
       </div>
     </div>
   )
