@@ -1,0 +1,262 @@
+/// Single-pass intro timeline kernel (54-f32 state contract shared with JS and GLSL).
+/// Freestanding: no host imports, no heap allocations; the host owns the scratch buffer.
+namespace ktb.intro;
+
+pub const STATE_LEN: u32 = 54u32
+pub const TOTAL_DURATION_MS: f32 = 2450.0
+pub const REVEAL_START: f32 = 0.72
+pub const SCROLL_RELEASE_AT: f32 = 0.78
+pub const SCENE_COUNT: f32 = 6.0
+pub const SPAN: f32 = 0.2 // 1 / (6 - 1)
+pub const PI: f32 = 3.141592653589793
+pub const DEG_TO_RAD: f32 = 0.017453292519943295
+
+priv fn clamp01(x: f32) -> f32 {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+priv fn lerp_f(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+priv fn range_f(v: f32, start: f32, end: f32) -> f32 {
+    clamp01((v - start) / (end - start))
+}
+
+// Arithmetic easings: no pow(), no libm calls beyond f32 sin/cos.
+priv fn ease_in_out_sine(t: f32) -> f32 {
+    (1.0 - std.f32.cos(PI * t)) * 0.5
+}
+
+priv fn ease_in_out_cubic(t: f32) -> f32 {
+    if t < 0.5 {
+        4.0 * t * t * t
+    } else {
+        let u: f32 = -2.0 * t + 2.0
+        1.0 - u * u * u * 0.5
+    }
+}
+
+priv fn ease_out_quint(t: f32) -> f32 {
+    let u: f32 = 1.0 - t
+    1.0 - u * u * u * u * u
+}
+
+priv fn scene_start_scale(idx: u32) -> f32 {
+    match idx {
+        0u32 => 1.0,
+        1u32 => 1.05,
+        2u32 => 1.06,
+        3u32 => 1.05,
+        4u32 => 1.07,
+        _ => 1.06,
+    }
+}
+
+priv fn scene_end_scale(idx: u32) -> f32 {
+    match idx {
+        0u32 => 1.12,
+        4u32 => 1.14,
+        _ => 1.13,
+    }
+}
+
+/// Continuous Ken Burns scale of scene `idx` at sequence progress `seq_p`.
+priv fn scene_scale(idx: u32, seq_p: f32) -> f32 {
+    if idx == 0u32 {
+        lerp_f(1.0, 1.12, ease_in_out_sine(range_f(seq_p, 0.0, SPAN * 1.4)))
+    } else {
+        let f: f32 = idx.to_f32()
+        let start: f32 = (f - 1.0) * SPAN
+        let end: f32 = f * SPAN
+        let limit: f32 = if end + SPAN * 1.1 > 1.0 { 1.0 } else { end + SPAN * 1.1 }
+        let drift: f32 = ease_in_out_sine(range_f(seq_p, start, limit))
+        lerp_f(scene_start_scale(idx), scene_end_scale(idx), drift)
+    }
+}
+
+/// Drift factor used by the translated/rotated scenes (CSS `range` 0..1).
+priv fn scene_drift(idx: u32, seq_p: f32) -> f32 {
+    if idx == 0u32 { 1.0 } else {
+        let f: f32 = idx.to_f32()
+        let start: f32 = (f - 1.0) * SPAN
+        let end: f32 = f * SPAN
+        let limit: f32 = if end + SPAN * 1.1 > 1.0 { 1.0 } else { end + SPAN * 1.1 }
+        ease_in_out_sine(range_f(seq_p, start, limit))
+    }
+}
+
+/// Outgoing dim of scene `idx` at sequence progress `seq_p`.
+priv fn scene_dim(idx: u32, seq_p: f32) -> f32 {
+    if idx == 0u32 {
+        lerp_f(1.0, 0.78, range_f(seq_p, SPAN * 0.5, SPAN * 1.4))
+    } else if idx < 5u32 {
+        let f: f32 = idx.to_f32()
+        lerp_f(1.0, 0.82, range_f(seq_p, f * SPAN, (f + 0.9) * SPAN))
+    } else {
+        1.0
+    }
+}
+
+priv fn put(mut out: [f32], idx: u64, v: f32) { out[idx] = v }
+
+@export("ktb_intro_state_len")
+pub fn state_len() -> u32 { STATE_LEN }
+
+/// Fills the 54-slot state buffer and returns 54; returns 0 for short buffers.
+@export("ktb_intro_step")
+pub fn step(elapsed_ms: f32, duration_ms: f32, is_mobile: u32, mut out: [f32]) -> u32 {
+    if out.len() < STATE_LEN.to_u64() { return 0u32 }
+
+    let p: f32 = clamp01(elapsed_ms / (if duration_ms > 1.0 { duration_ms } else { 1.0 }))
+    let seq_p: f32 = clamp01(p / REVEAL_START)
+    let scene_f: f32 = seq_p * SCENE_COUNT
+    let active_i: u32 = if scene_f >= 5.0 { 5u32 } else { scene_f.to_u64().to_u32() }
+
+    let from_i: u32 = if active_i == 0u32 { 0u32 } else { active_i - 1u32 }
+    let to_i: u32 = active_i
+    // Scene i uses mode i: 0=base, 1=wipeRight, 2=wipeUp, 3=diagonal, 4=iris, 5=whipLeft
+    let mode: u32 = active_i
+
+    let raw_t: f32 = if active_i == 0u32 {
+        0.0
+    } else {
+        range_f(seq_p, (active_i.to_f32() - 1.0) * SPAN, active_i.to_f32() * SPAN)
+    }
+    let trans_t: f32 = ease_in_out_cubic(raw_t)
+
+    let from_scale: f32 = scene_scale(from_i, seq_p)
+    let to_scale: f32 = scene_scale(to_i, seq_p)
+
+    let d1: f32 = scene_drift(1u32, seq_p)
+    let d2: f32 = scene_drift(2u32, seq_p)
+    let d5: f32 = scene_drift(5u32, seq_p)
+
+    let from_ox: f32 = if from_i == 1u32 { -0.035 * (1.0 - d1) } else { 0.0 }
+    let from_oy: f32 = if from_i == 2u32 { 0.035 * (1.0 - d2) } else { 0.0 }
+    let to_ox: f32 = if to_i == 1u32 {
+        -0.035 * (1.0 - d1)
+    } else if to_i == 5u32 {
+        0.045 * (1.0 - d5)
+    } else {
+        0.0
+    }
+    let to_oy: f32 = if to_i == 2u32 { 0.035 * (1.0 - d2) } else { 0.0 }
+    let to_rot: f32 = if to_i == 5u32 { -1.0 * DEG_TO_RAD * (1.0 - d5) } else { 0.0 }
+
+    let from_dim: f32 = scene_dim(from_i, seq_p)
+    let to_dim: f32 = scene_dim(to_i, seq_p)
+
+    let opening: f32 = if p >= REVEAL_START { 1.0 } else { 0.0 }
+    let stage_alpha: f32 = if p >= REVEAL_START {
+        1.0 - ease_in_out_sine(range_f(p, REVEAL_START, REVEAL_START + 0.05))
+    } else {
+        1.0
+    }
+    let curtain_slide: f32 = 1.02 * ease_in_out_cubic(range_f(p, REVEAL_START, 1.0))
+    let wave_fade: f32 = 1.0 - ease_in_out_sine(range_f(p, REVEAL_START, 0.94))
+
+    // 4 glassy wavy glow ribbons (UV offsets from viewport center, radians, alpha).
+    let ax: f32 = 1.6 * lerp_f(-0.62, 0.62, p)
+    let ay: f32 = 1.7 * std.f32.sin(p * PI * 3.0) * 0.14
+    let arot: f32 = (std.f32.sin(p * PI * 2.0) * 10.0 - 14.0) * DEG_TO_RAD
+
+    let bx: f32 = 1.6 * lerp_f(0.58, -0.58, p)
+    let by: f32 = 1.7 * std.f32.cos(p * PI * 2.6) * 0.16
+    let brot: f32 = (std.f32.cos(p * PI * 2.2) * 9.0 + 12.0) * DEG_TO_RAD
+
+    let cx: f32 = 1.6 * std.f32.sin(p * PI * 2.4) * 0.18
+    let cy: f32 = 1.7 * lerp_f(-0.56, 0.56, p)
+    let crot: f32 = (std.f32.sin(p * PI * 1.8) * 12.0 + 24.0) * DEG_TO_RAD
+
+    let dx: f32 = 1.6 * std.f32.cos(p * PI * 2.8) * 0.20
+    let dy: f32 = 1.7 * lerp_f(0.56, -0.56, p)
+    let drot: f32 = (std.f32.cos(p * PI * 2.0) * 11.0 - 22.0) * DEG_TO_RAD
+
+    let sheen_t: f32 = range_f(p, 0.58, 0.78)
+    let sheen_x: f32 = lerp_f(-1.3, 1.3, ease_in_out_sine(sheen_t))
+    let sheen_alpha: f32 = std.f32.sin(sheen_t * PI) * 0.42
+    let flash_t: f32 = range_f(p, 0.70, 0.84)
+    let flash_alpha: f32 = std.f32.sin(flash_t * PI) * 0.14
+    let hud_alpha: f32 = 1.0 - ease_in_out_sine(range_f(p, 0.64, 0.76))
+    let frame_scale: f32 = lerp_f(1.0, 1.05, ease_in_out_sine(range_f(p, 0.62, 0.76)))
+
+    let reveal_in: f32 = ease_out_quint(range_f(p, 0.04, 0.22))
+    let fade_out: f32 = ease_in_out_sine(range_f(p, 0.62, 0.80))
+    let copy_y: f32 = lerp_f(16.0, 0.0, reveal_in) - lerp_f(0.0, 6.0, fade_out)
+    let copy_scale: f32 = lerp_f(0.96, 1.03, ease_in_out_sine(range_f(p, 0.04, 0.80)))
+    let copy_alpha: f32 = reveal_in * (1.0 - fade_out)
+    let root_alpha: f32 = 1.0 - ease_in_out_sine(range_f(p, 0.88, 1.0))
+
+    let flags: u32 = 0u32
+    if p >= REVEAL_START { flags = flags | 1u32 }
+    if p >= SCROLL_RELEASE_AT { flags = flags | 2u32 }
+    if p >= 1.0 { flags = flags | 4u32 }
+
+    put(mut out, 0u64, p)
+    put(mut out, 1u64, seq_p)
+    put(mut out, 2u64, active_i.to_f32())
+    put(mut out, 3u64, from_i.to_f32())
+    put(mut out, 4u64, to_i.to_f32())
+    put(mut out, 5u64, mode.to_f32())
+    put(mut out, 6u64, trans_t)
+    put(mut out, 7u64, from_scale)
+    put(mut out, 8u64, to_scale)
+    put(mut out, 9u64, from_ox)
+    put(mut out, 10u64, from_oy)
+    put(mut out, 11u64, to_ox)
+    put(mut out, 12u64, to_oy)
+    put(mut out, 13u64, to_rot)
+    put(mut out, 14u64, from_dim)
+    put(mut out, 15u64, to_dim)
+    put(mut out, 16u64, opening)
+    put(mut out, 17u64, stage_alpha)
+    put(mut out, 18u64, curtain_slide)
+    put(mut out, 19u64, wave_fade)
+    put(mut out, 20u64, ax)
+    put(mut out, 21u64, ay)
+    put(mut out, 22u64, arot)
+    put(mut out, 23u64, 0.68 * wave_fade)
+    put(mut out, 24u64, bx)
+    put(mut out, 25u64, by)
+    put(mut out, 26u64, brot)
+    put(mut out, 27u64, 0.52 * wave_fade)
+    put(mut out, 28u64, cx)
+    put(mut out, 29u64, cy)
+    put(mut out, 30u64, crot)
+    put(mut out, 31u64, 0.46 * wave_fade)
+    put(mut out, 32u64, dx)
+    put(mut out, 33u64, dy)
+    put(mut out, 34u64, drot)
+    put(mut out, 35u64, 0.44 * wave_fade)
+    put(mut out, 36u64, sheen_x)
+    put(mut out, 37u64, sheen_alpha)
+    put(mut out, 38u64, flash_alpha)
+    put(mut out, 39u64, hud_alpha)
+    put(mut out, 40u64, frame_scale)
+    put(mut out, 41u64, copy_y)
+    put(mut out, 42u64, copy_scale)
+    put(mut out, 43u64, copy_alpha)
+    put(mut out, 44u64, root_alpha)
+    put(mut out, 45u64, flags.to_f32())
+    put(mut out, 46u64, if is_mobile != 0u32 { 1.0 } else { 0.0 })
+    put(mut out, 47u64, SCENE_COUNT)
+
+    let c: u64 = 0u64
+    while c < 6u64 {
+        put(mut out, 48u64 + c, clamp01((seq_p - c.to_f32() / 6.0) * 6.0))
+        c += 1u64
+    }
+
+    STATE_LEN
+}
+
+/// Keep-alive anchor for the `@export` set: a cdylib rooted at a function closes only over
+/// what that function calls.
+@export("ktb_intro_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4B54_4231 {
+        let scratch: [f32; 54] = [0.0f32; 54]
+        let _ = state_len()
+        let _ = step(0.0, TOTAL_DURATION_MS, 0u32, mut scratch)
+    }
+    0x4B54_4231
+}

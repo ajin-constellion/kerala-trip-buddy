@@ -22,6 +22,13 @@ const ContactPage = lazy(() => import('./pages/SubPages').then((m) => ({ default
 const FaqsPage = lazy(() => import('./pages/SubPages').then((m) => ({ default: m.FaqsPage })))
 const PrivacyPolicyPage = lazy(() => import('./pages/SubPages').then((m) => ({ default: m.PrivacyPolicyPage })))
 const TermsOfServicePage = lazy(() => import('./pages/SubPages').then((m) => ({ default: m.TermsOfServicePage })))
+const PackagesPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.PackagesPage })))
+const PackageDetailPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.PackageDetailPage })))
+const IndiaDestinationsPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.IndiaDestinationsPage })))
+const IndiaDestinationDetailPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.IndiaDestinationDetailPage })))
+const CustomTripPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.CustomTripPage })))
+const DealsPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.DealsPage })))
+const TestimonialsPage = lazy(() => import('./pages/IndiaPages').then((m) => ({ default: m.TestimonialsPage })))
 
 function SmoothScroll() {
   useEffect(() => {
@@ -71,6 +78,13 @@ export default function App() {
             <Route path="/destinations" element={<DestinationsPage />} />
             <Route path="/destinations/tours/:slug" element={<TourDetailPage />} />
             <Route path="/destinations/:slug" element={<DestinationDetailPage />} />
+            <Route path="/packages" element={<PackagesPage />} />
+            <Route path="/packages/:slug" element={<PackageDetailPage />} />
+            <Route path="/india" element={<IndiaDestinationsPage />} />
+            <Route path="/india/:slug" element={<IndiaDestinationDetailPage />} />
+            <Route path="/custom-trip" element={<CustomTripPage />} />
+            <Route path="/deals" element={<DealsPage />} />
+            <Route path="/testimonials" element={<TestimonialsPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/events/:slug" element={<EventDetailPage />} />
             <Route path="/about" element={<AboutPage />} />

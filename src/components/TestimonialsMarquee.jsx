@@ -1,4 +1,5 @@
-import { Star } from 'lucide-react'
+import { ArrowRight, Star } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import {
   centerReelPhotos,
   testimonialsLeft,
@@ -78,6 +79,12 @@ export default function TestimonialsMarquee() {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="marquee-cta">
+          <Link to="/testimonials" className="pill-btn pill-btn--outline" data-cursor="hover">
+            Read All Guest Stories <ArrowRight />
+          </Link>
         </div>
       </div>
     </section>
