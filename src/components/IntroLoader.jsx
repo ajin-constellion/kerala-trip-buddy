@@ -209,7 +209,7 @@ export default function IntroLoader() {
 
       <div className="intro-loader__shell">
         <header className="intro-loader__header" ref={headerRef} style={{ opacity: 0 }}>
-          <h1 className="intro-loader__brand">KERALA TRIP BUDDY</h1>
+          <p className="intro-loader__brand">KERALA TRIP BUDDY</p>
           <p className="intro-loader__tagline">
             Handpicked escapes from Munnar’s tea hills &amp; Alleppey backwaters to Jaipur, Ladakh &amp; Kashmir.
           </p>

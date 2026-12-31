@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import Lenis from 'lenis'
 import { ThemeProvider } from './context/ThemeContext'
 import IntroLoader from './components/IntroLoader'
@@ -7,6 +8,7 @@ import CustomCursor from './components/CustomCursor'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import CookieConsent from './components/CookieConsent'
+import SeoHead from './components/SeoHead'
 import HomePage from './pages/HomePage'
 
 // Lazy-load secondary routes so the initial homepage bundle stays small and fast
@@ -63,6 +65,25 @@ function ScrollToTop() {
   return null
 }
 
+function NotFoundPage() {
+  return (
+    <>
+      <SeoHead notFound />
+      <main className="container page">
+        <div className="page-hero">
+          <span className="badge">Kerala Trip Buddy</span>
+          <h1>Page Not Found</h1>
+          <p className="body-text">The page you’re looking for may have moved. Let’s get you back to the good part.</p>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <Link to="/" className="pill-btn"><ArrowLeft /> Back to home</Link>
+            <Link to="/destinations" className="pill-btn pill-btn--outline">Explore destinations</Link>
+          </div>
+        </div>
+      </main>
+    </>
+  )
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -94,7 +115,7 @@ export default function App() {
             <Route path="/faqs" element={<FaqsPage />} />
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/terms-of-service" element={<TermsOfServicePage />} />
-            <Route path="*" element={<HomePage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
         <Footer />

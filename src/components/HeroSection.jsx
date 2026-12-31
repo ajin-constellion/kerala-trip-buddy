@@ -306,7 +306,7 @@ export default function HeroSection() {
             <div className="ferro-trust-avatars">
               <div className="ferro-trust-faces">
                 {heroTrust.avatars.map((src) => (
-                  <img key={src} className="ferro-trust-avatar" src={src} alt="" draggable="false" />
+                  <img key={src} className="ferro-trust-avatar" src={src} alt="" decoding="async" draggable="false" />
                 ))}
               </div>
               <span className="ferro-trust-count">{heroTrust.count}</span>

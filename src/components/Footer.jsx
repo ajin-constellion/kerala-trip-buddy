@@ -90,7 +90,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>Explore</h4>
+            <h3>Explore</h3>
             <div className="footer-links">
               {footerContent.explore.map((link) => (
                 <Link key={link.label} to={link.to} data-cursor="hover">{link.label}</Link>
@@ -99,7 +99,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>Company</h4>
+            <h3>Company</h3>
             <div className="footer-links">
               {footerContent.company.map((link) => (
                 <Link key={link.label} to={link.to} data-cursor="hover">{link.label}</Link>
@@ -108,7 +108,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>Stay Inspired</h4>
+            <h3>Stay Inspired</h3>
             <p className="body-text" style={{ fontSize: 14 }}>{footerContent.stayInspired}</p>
             <form className="subscribe-form" onSubmit={onSubmit}>
               <input

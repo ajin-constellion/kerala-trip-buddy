@@ -22,6 +22,7 @@ import {
   packageCategories,
   seasonalDeals,
 } from '../data/indiaData'
+import SeoHead from '../components/SeoHead'
 import ScrollReveal, { EASE, SectionBadge } from '../components/ScrollReveal'
 
 const ALL_REGIONS = ['Kerala', ...indiaRegions]
@@ -61,14 +62,17 @@ function Breadcrumbs({ items }) {
 
 function NotFound({ label, backTo = '/packages', backLabel = 'All packages' }) {
   return (
-    <div className="container page">
-      <div className="page-hero">
-        <SectionBadge>Kerala Trip Buddy</SectionBadge>
-        <h1>{label} not found</h1>
-        <p className="body-text">The page you’re looking for may have moved. Let’s get you back to the good part.</p>
-        <Link to={backTo} className="pill-btn"><ArrowLeft /> {backLabel}</Link>
+    <>
+      <SeoHead notFound />
+      <div className="container page">
+        <div className="page-hero">
+          <SectionBadge>Kerala Trip Buddy</SectionBadge>
+          <h1>{label} not found</h1>
+          <p className="body-text">The page you’re looking for may have moved. Let’s get you back to the good part.</p>
+          <Link to={backTo} className="pill-btn"><ArrowLeft /> {backLabel}</Link>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -162,6 +166,7 @@ export function PackagesPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Packages' }]} />
         <SectionBadge>All India & Kerala Packages</SectionBadge>
@@ -244,6 +249,7 @@ export function PackageDetailPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <div style={{ marginBottom: 24 }}>
         <Breadcrumbs items={[
           { label: 'Packages', to: '/packages' },
@@ -252,7 +258,7 @@ export function PackageDetailPage() {
       </div>
 
       <ScrollReveal className="detail-hero">
-        <img src={pkg.heroImage || pkg.image} alt={pkg.alt || pkg.title} />
+        <img src={pkg.heroImage || pkg.image} alt={pkg.alt || pkg.title} decoding="async" fetchPriority="high" />
         <div className="detail-hero__content">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className="badge badge--light">{pkg.category}</span>
@@ -355,6 +361,7 @@ export function IndiaDestinationsPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Explore India' }]} />
         <SectionBadge>Beyond Kerala</SectionBadge>
@@ -426,6 +433,7 @@ export function IndiaDestinationDetailPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <div style={{ marginBottom: 24 }}>
         <Breadcrumbs items={[
           { label: 'Explore India', to: '/india' },
@@ -434,7 +442,7 @@ export function IndiaDestinationDetailPage() {
       </div>
 
       <ScrollReveal className="detail-hero">
-        <img src={dest.heroImage || dest.image} alt={dest.alt} />
+        <img src={dest.heroImage || dest.image} alt={dest.alt} decoding="async" fetchPriority="high" />
         <div className="detail-hero__content">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className="badge badge--light"><MapPin size={14} /> {dest.region}</span>
@@ -492,7 +500,7 @@ export function IndiaDestinationDetailPage() {
             {otherDestinations.map((d, i) => (
               <ScrollReveal key={d.slug} delay={i * 0.06}>
                 <Link to={`/india/${d.slug}`} className="destination-card" data-cursor="hover">
-                  <img src={d.image} alt={d.alt} loading="lazy" />
+                  <img src={d.image} alt={d.alt} loading="lazy" decoding="async" />
                   <div className="destination-card__gradient" />
                   <div className="destination-card__info">
                     <span className="destination-card__title">{d.name}</span>
@@ -561,6 +569,7 @@ export function CustomTripPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Custom Trip' }]} />
         <SectionBadge>Custom Trip Planner</SectionBadge>
@@ -732,6 +741,7 @@ export function DealsPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Deals' }]} />
         <SectionBadge>Seasonal Offers</SectionBadge>
@@ -826,6 +836,7 @@ export function TestimonialsPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Guest Stories' }]} />
         <SectionBadge>Verified Reviews</SectionBadge>

@@ -14,18 +14,22 @@ import {
   whoWeAre,
   whyKerala,
 } from '../data/siteData'
+import SeoHead from '../components/SeoHead'
 import ScrollReveal, { EASE, SectionBadge } from '../components/ScrollReveal'
 
 function NotFound({ label }) {
   return (
-    <div className="container page">
-      <div className="page-hero">
-        <SectionBadge>Kerala Trip Buddy</SectionBadge>
-        <h1>{label} not found</h1>
-        <p className="body-text">The page you’re looking for may have moved. Let’s get you back to the good part.</p>
-        <Link to="/" className="pill-btn"><ArrowLeft /> Back to home</Link>
+    <>
+      <SeoHead notFound />
+      <div className="container page">
+        <div className="page-hero">
+          <SectionBadge>Kerala Trip Buddy</SectionBadge>
+          <h1>{label} not found</h1>
+          <p className="body-text">The page you’re looking for may have moved. Let’s get you back to the good part.</p>
+          <Link to="/" className="pill-btn"><ArrowLeft /> Back to home</Link>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -47,6 +51,7 @@ function Breadcrumbs({ items }) {
 export function DestinationsPage() {
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Destinations' }]} />
         <SectionBadge>Popular Destinations</SectionBadge>
@@ -58,7 +63,7 @@ export function DestinationsPage() {
         {destinations.map((d, i) => (
           <ScrollReveal key={d.slug} delay={(i % 4) * 0.06}>
             <Link to={`/destinations/${d.slug}`} className="destination-card" data-cursor="hover">
-              <img src={d.image} alt={d.alt} loading="lazy" />
+              <img src={d.image} alt={d.alt} loading="lazy" decoding="async" />
               <div className="destination-card__gradient" />
               <div className="destination-card__info">
                 <span className="destination-card__title">{d.name}</span>
@@ -79,7 +84,7 @@ export function DestinationsPage() {
             <ScrollReveal key={t.slug} delay={(i % 4) * 0.06}>
               <Link to={`/destinations/tours/${t.slug}`} className="tour-card" data-cursor="hover">
                 <div className="tour-card__media">
-                  <img src={t.image} alt={t.title} loading="lazy" />
+                  <img src={t.image} alt={`${t.title} — ${t.subtitle}`} loading="lazy" decoding="async" />
                   <span className="tour-card__category">{t.category}</span>
                 </div>
                 <div className="tour-card__body">
@@ -110,9 +115,10 @@ export function DestinationDetailPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <div style={{ marginBottom: 24 }}><Breadcrumbs items={[{ label: 'Destinations', to: '/destinations' }, { label: dest.name }]} /></div>
       <ScrollReveal className="detail-hero">
-        <img src={dest.image} alt={dest.alt} />
+        <img src={dest.image} alt={dest.alt} decoding="async" fetchPriority="high" />
         <div className="detail-hero__content">
           <span className="badge badge--light"><MapPin size={14} /> {dest.region}</span>
           <h1>{dest.name}</h1>
@@ -155,7 +161,7 @@ export function DestinationDetailPage() {
                   <ScrollReveal key={t.slug} delay={i * 0.06}>
                     <Link to={`/destinations/tours/${t.slug}`} className="tour-card" data-cursor="hover">
                       <div className="tour-card__media">
-                        <img src={t.image} alt={t.title} loading="lazy" />
+                        <img src={t.image} alt={`${t.title} — ${t.subtitle}`} loading="lazy" decoding="async" />
                         <span className="tour-card__category">{t.category}</span>
                       </div>
                       <div className="tour-card__body">
@@ -178,7 +184,7 @@ export function DestinationDetailPage() {
               <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
                 {relatedEvents.map((e) => (
                   <Link key={e.slug} to={`/events/${e.slug}`} className="tour-card" data-cursor="hover">
-                    <div className="tour-card__media"><img src={e.thumb} alt={e.title} loading="lazy" /></div>
+                    <div className="tour-card__media"><img src={e.thumb} alt={`${e.title} — ${e.location}, Kerala`} loading="lazy" decoding="async" /></div>
                     <div className="tour-card__body">
                       <h3 className="tour-card__title">{e.title}</h3>
                       <p className="tour-card__subtitle">{e.date} · {e.location}</p>
@@ -203,6 +209,7 @@ export function TourDetailPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <div style={{ marginBottom: 24 }}>
         <Breadcrumbs items={[
           { label: 'Destinations', to: '/destinations' },
@@ -211,7 +218,7 @@ export function TourDetailPage() {
         ]} />
       </div>
       <ScrollReveal className="detail-hero">
-        <img src={tour.image} alt={tour.title} />
+        <img src={tour.image} alt={`${tour.title} — ${tour.subtitle}`} decoding="async" fetchPriority="high" />
         <div className="detail-hero__content">
           <span className="badge badge--light">{tour.category}</span>
           <h1>{tour.title}</h1>
@@ -246,6 +253,7 @@ export function TourDetailPage() {
 export function EventsPage() {
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Events' }]} />
         <SectionBadge>Upcoming Events</SectionBadge>
@@ -258,7 +266,7 @@ export function EventsPage() {
           <ScrollReveal key={e.slug} delay={(i % 3) * 0.07}>
             <Link to={`/events/${e.slug}`} className="tour-card" data-cursor="hover">
               <div className="tour-card__media">
-                <img src={e.thumb} alt={e.title} loading="lazy" />
+                <img src={e.thumb} alt={`${e.title} — ${e.location}, Kerala`} loading="lazy" decoding="async" />
                 {e.recommended && <span className="event-badge" style={{ position: 'absolute', top: 16, right: 16 }}>★ Recommended</span>}
               </div>
               <div className="tour-card__body">
@@ -285,9 +293,10 @@ export function EventDetailPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <div style={{ marginBottom: 24 }}><Breadcrumbs items={[{ label: 'Events', to: '/events' }, { label: event.title }]} /></div>
       <ScrollReveal className="detail-hero">
-        <img src={event.bg} alt={event.title} />
+        <img src={event.bg} alt={`${event.title} — ${event.location}, Kerala`} decoding="async" fetchPriority="high" />
         <div className="detail-hero__content">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {event.recommended && <span className="event-badge">★ Recommended</span>}
@@ -307,7 +316,7 @@ export function EventDetailPage() {
         </div>
 
         <ScrollReveal className="detail-aside" delay={0.1}>
-          <img src={event.thumb} alt={event.title} style={{ width: '100%', borderRadius: 18, objectFit: 'cover', height: 180 }} />
+          <img src={event.thumb} alt={`${event.title} — ${event.location}, Kerala`} loading="lazy" decoding="async" style={{ width: '100%', borderRadius: 18, objectFit: 'cover', height: 180 }} />
           <span className="eyebrow" style={{ color: 'var(--accent)' }}>Per person</span>
           <div className="detail-aside__price tnum">{event.price}</div>
           <div className="detail-aside__row"><span><Calendar size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />Date</span><span>{event.date}</span></div>
@@ -323,6 +332,7 @@ export function EventDetailPage() {
 export function AboutPage() {
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'About' }]} />
         <SectionBadge>{whoWeAre.pill}</SectionBadge>
@@ -380,6 +390,7 @@ export function AboutPage() {
 export function JournalPage() {
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Journal' }]} />
         <SectionBadge>Journal</SectionBadge>
@@ -392,7 +403,7 @@ export function JournalPage() {
           <ScrollReveal key={a.slug} delay={i * 0.07}>
             <Link to={`/journal/${a.slug}`} className="journal-card" data-cursor="hover">
               <div className="journal-card__media">
-                <img src={a.image} alt={a.title} loading="lazy" />
+                <img src={a.image} alt={`${a.title} — Kerala Trip Buddy travel journal`} loading="lazy" decoding="async" />
                 <span className="journal-card__category">{a.category}</span>
               </div>
               <div className="journal-card__meta tnum">{a.date} · {a.readTime}</div>
@@ -413,6 +424,7 @@ export function JournalDetailPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <div style={{ marginBottom: 24 }}><Breadcrumbs items={[{ label: 'Journal', to: '/journal' }, { label: article.title }]} /></div>
       <ScrollReveal className="page-hero">
         <SectionBadge>{article.category}</SectionBadge>
@@ -420,7 +432,7 @@ export function JournalDetailPage() {
         <p className="body-text tnum">{article.date} · {article.readTime}</p>
       </ScrollReveal>
       <ScrollReveal className="detail-hero" style={{ height: 'min(55vh, 560px)' }}>
-        <img src={article.image} alt={article.title} />
+        <img src={article.image} alt={`${article.title} — Kerala Trip Buddy travel journal`} decoding="async" fetchPriority="high" />
       </ScrollReveal>
       <div className="prose" style={{ maxWidth: 820, margin: '0 auto' }}>
         <p style={{ fontSize: 19, color: 'var(--text)' }}>{article.excerpt}</p>
@@ -451,6 +463,7 @@ export function ContactPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Contact' }]} />
         <SectionBadge>Book Now</SectionBadge>
@@ -557,6 +570,7 @@ export function FaqsPage() {
 
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'FAQs' }]} />
         <SectionBadge>Got Questions?</SectionBadge>
@@ -610,6 +624,7 @@ export function FaqsPage() {
 export function PrivacyPolicyPage() {
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Privacy Policy' }]} />
         <SectionBadge>Kerala Trip Buddy</SectionBadge>
@@ -636,6 +651,7 @@ export function PrivacyPolicyPage() {
 export function TermsOfServicePage() {
   return (
     <main className="container page">
+      <SeoHead />
       <ScrollReveal className="page-hero">
         <Breadcrumbs items={[{ label: 'Terms of Service' }]} />
         <SectionBadge>Kerala Trip Buddy</SectionBadge>

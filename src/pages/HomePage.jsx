@@ -1,3 +1,4 @@
+import SeoHead from '../components/SeoHead'
 import HeroSection from '../components/HeroSection'
 import TopDestinations from '../components/TopDestinations'
 import PopularTours from '../components/PopularTours'
@@ -12,18 +13,21 @@ import JournalSection from '../components/JournalSection'
 
 export default function HomePage() {
   return (
-    <main>
-      <HeroSection />
-      <TopDestinations />
-      <PopularTours />
-      <UpcomingEvents />
-      <WhyKerala />
-      <WhoWeAre />
-      <PartnersGrid />
-      <HowToBook />
-      <TestimonialsMarquee />
-      <FaqSection />
-      <JournalSection />
-    </main>
+    <>
+      <SeoHead />
+      <main>
+        <HeroSection />
+        <TopDestinations />
+        <PopularTours />
+        <UpcomingEvents />
+        <WhyKerala />
+        <WhoWeAre />
+        <PartnersGrid />
+        <HowToBook />
+        <TestimonialsMarquee />
+        <FaqSection />
+        <JournalSection />
+      </main>
+    </>
   )
 }
