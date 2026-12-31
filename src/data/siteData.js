@@ -80,7 +80,7 @@ export const heroSlides = [
 ]
 
 export const heroTrust = {
-  count: '12k+ guests',
+  count: '600+ guests',
   quote: 'Thousands of couples, families and friends have discovered God’s Own Country with verified local hosts.',
   avatars: trustAvatars,
 }
